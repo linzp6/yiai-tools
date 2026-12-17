@@ -27,8 +27,6 @@
 | 其他支持 Agent Skills 的客户端 | 复制 `plugins/yiai-image-gen/skills/yiai-image-gen/` 和 `plugins/yiai-video-gen/skills/yiai-video-gen/` 两个文件夹到客户端的技能目录，新开对话 |
 | 本地开发 | 在 DSH 的「添加插件」中选择本目录（包含 `package.json` 和 `dsh/` 的目录） |
 
-DSH 插件包名已从 `yiai-image-gen` 改为 `yiai-tools`。从旧版升级时，先在插件设置中移除旧的 `yiai-image-gen`，再添加 `github:linzp6/yiai-tools`；已保存的网关、API Key 和图片默认参数会保留。
-
 复制技能文件夹时，目录名请保持 `yiai-image-gen` 和 `yiai-video-gen`。两个技能共享同一份凭据配置。脚本不需要第三方依赖，不需要执行 `npm install`。常见技能目录：
 
 - DSH 用户级技能目录（不用插件包时）：`~/.dsh/skills/`
@@ -411,7 +409,7 @@ NO_PROXY=localhost,127.0.0.1
 - **可以同时生成很多张吗？** 可以。用 `--count` 重复同一提示词，或用 `--batch-inline` 提交多个提示词；单次调用最多 100 个任务，并发最大 8。每个任务独立计费。
 - **怎么修改图片默认模型、默认生图参数或网关地址？** 在 DSH 聊天输入框的工具栏内点击「生图配置」可以同时更换默认模型和修改默认生图参数。也可以运行图片技能的 `--choose-model` 重新选择默认模型；不在模型列表里的自定义别名可用 `--set-model`。网关地址用 `--set-base-url`；查看当前默认模型、默认参数和网关地址用 `--get-config`。视频默认模型和视频默认参数在「视频配置」中设置，网关和 Key 使用同一份共享配置。
 - **视频支持哪些模型？** 当前支持 Seedance、MiniMax 和 HappyHorse 三个 provider；模型是否真正可用取决于 Key 分组、模型白名单和上游配置。`/v1/models` 里的其他视频模型（例如 Grok 视频）不会自动当作已支持模型。
-- **为什么 DSH 里没有视频配置按钮？** 0.5.0 起 DSH 聊天输入框工具栏在「生图配置」旁提供「视频配置」按钮。若没有出现，确认插件已是 0.5.0 或更高版本、已移除同名旧包，然后刷新页面或重启 DSH 并新开对话。
+- **为什么 DSH 里没有视频配置按钮？** DSH 聊天输入框工具栏在「生图配置」旁提供「视频配置」按钮。若没有出现，确认已在插件设置启用 `yiai-tools`，然后刷新页面或重启 DSH 并新开对话。
 - **为什么 MiniMax H3 报缺少时长、分辨率或比例？** MiniMax H3 系列没有安全的插件默认值：时长和分辨率必填，纯文本比例必须是具体比例且不能为 `adaptive`。请在 DSH「视频配置」中为当前模型保存默认值，或在命令中显式传入 `--duration`、`--resolution`、`--aspect`；这是为了避免创建了必失败的任务。
 - **Seedance 参数怎么确认？** Seedance 必须提供 `model` 和内容（提示词或图片）；可选分辨率、时长和比例按模型系列取值。插件默认 5 秒 / 720p / `adaptive`；2.5 系列支持 4–30 秒，2.0 系列支持 4–15 秒，2.0/2.5 都可用 `-1` 表示自动时长。Fast / Mini / Flash 只支持 480p / 720p。其他智能体应在生成前把实际取值和官方文档链接告知并征求确认。
 - **视频任务超时或终端被关闭了怎么办？** 先运行视频技能的 `--job-status`，再对已创建的任务使用 `--resume <任务号>` 继续查询和下载；不要重新运行生成命令。路径和命令示例见“视频生成”章节。
@@ -462,12 +460,6 @@ node "<技能目录>/scripts/generate.mjs" --job-status
 node "<技能目录>/scripts/generate.mjs" --job-status "<JOB_ID>"
 node "<技能目录>/scripts/generate.mjs" --retry-download "<PENDING_JSON>"
 ```
-
-## 升级
-
-- **DSH**：从 0.4.0 起插件包名为 `yiai-tools`，同时提供 `yiai-image-gen` 和 `yiai-video-gen` 两个技能。从更早的 `yiai-image-gen` 包升级时，先在插件设置中移除旧的 `yiai-image-gen`，再添加 `github:linzp6/yiai-tools`；不要同时启用旧包和新包。0.5.0 起聊天输入框工具栏同时提供「生图配置」和「视频配置」按钮，并按模型校验 MiniMax/Seedance 参数；安装或更新后新开对话，必要时刷新页面或重启 DSH。
-- **其他客户端**：复制新版的两个技能文件夹到技能目录；图片技能覆盖旧的 `yiai-image-gen`，视频技能新增 `yiai-video-gen`。然后新开对话。
-- 当前不支持插件自动更新。升级会保留已保存的网关地址、API Key、图片默认模型和默认生图参数；视频默认模型和已经保存的按模型默认参数保存在 `video-config.json`。升级后可用 `--version` 确认版本，并用 `--get-config` 查看默认模型和视频默认参数。
 
 ## 项目信息
 
