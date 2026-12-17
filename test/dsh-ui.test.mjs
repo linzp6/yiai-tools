@@ -362,9 +362,9 @@ test('the host route is registered as an exact authenticated endpoint', () => {
     },
   }
   registerImageConfigRoute(ctx)
-  assert.equal(IMAGE_CONFIG_PATH, '/yiai-image-gen/config')
+  assert.equal(IMAGE_CONFIG_PATH, '/yiai-tools/config')
   assert.equal(registration.kind, 'exact')
   assert.equal(registration.path, IMAGE_CONFIG_PATH)
   assert.equal(typeof registration.handler, 'function')
-  assert.match(effectLabel, /yiai-image-gen/)
+  assert.match(effectLabel, /yiai-tools/)
 })

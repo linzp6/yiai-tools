@@ -2,17 +2,21 @@ import { fileURLToPath } from 'node:url'
 import * as skillFilesystem from '@deepseek-ai/dsh-skill-filesystem'
 import { registerImageConfigRoute } from './image-config-api.mjs'
 
-export const name = 'yiai-image-gen'
+export const name = 'yiai-tools'
 
-export const SKILLS_ROOT = fileURLToPath(
+export const IMAGE_SKILLS_ROOT = fileURLToPath(
   new URL('../plugins/yiai-image-gen/skills', import.meta.url),
+)
+
+export const VIDEO_SKILLS_ROOT = fileURLToPath(
+  new URL('../plugins/yiai-video-gen/skills', import.meta.url),
 )
 
 export function skillSourceConfig() {
   return {
-    providerName: 'yiai-image-gen',
+    providerName: 'yiai-tools',
     includeDefaultRoots: false,
-    customSkillDirs: [SKILLS_ROOT],
+    customSkillDirs: [IMAGE_SKILLS_ROOT, VIDEO_SKILLS_ROOT],
     watch: false,
   }
 }

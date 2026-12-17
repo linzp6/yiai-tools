@@ -4,6 +4,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { VERSION } from '../plugins/yiai-image-gen/skills/yiai-image-gen/scripts/lib/constants.mjs'
+import { VERSION as VIDEO_VERSION } from '../plugins/yiai-video-gen/skills/yiai-video-gen/scripts/lib/constants.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -13,8 +14,9 @@ async function readJson(relativePath) {
 
 test('package metadata and the bundled runtime report the same version', async () => {
   const pkg = await readJson('package.json')
-  assert.equal(pkg.name, 'yiai-image-gen')
+  assert.equal(pkg.name, 'yiai-tools')
   assert.equal(pkg.version, VERSION)
+  assert.equal(pkg.version, VIDEO_VERSION)
   assert.equal(pkg.type, 'module')
   assert.equal(pkg.main, './dsh/index.js')
   assert.equal(pkg.dsh?.bundle?.patch, './dsh/cordis.patch.yml')
@@ -33,13 +35,14 @@ test('package metadata and the bundled runtime report the same version', async (
   assert.equal(pkg.license, 'LGPL-3.0-or-later')
 })
 
-test('the package publishes both DSH entry files, the shared skill and the icon', async () => {
+test('the package publishes both DSH entry files, both skills and the icon', async () => {
   const pkg = await readJson('package.json')
   for (const required of [
     'dsh/',
     'locale/',
     'plugins/yiai-image-gen/skills/',
     'plugins/yiai-image-gen/assets/plugin-icon.svg',
+    'plugins/yiai-video-gen/skills/',
     'README.md',
     'LICENSE',
   ]) {
@@ -51,19 +54,21 @@ test('the package publishes both DSH entry files, the shared skill and the icon'
   await fs.access(path.join(ROOT, 'dsh/cordis.patch.yml'))
   await fs.access(path.join(ROOT, 'LICENSE'))
   await fs.access(path.join(ROOT, 'plugins/yiai-image-gen/skills/yiai-image-gen/scripts/generate.mjs'))
+  await fs.access(path.join(ROOT, 'plugins/yiai-video-gen/skills/yiai-video-gen/scripts/generate.mjs'))
 })
 
 test('the DSH bundle patch and plugin entry stay aligned', async () => {
   const pkg = await readJson('package.json')
   const patch = await fs.readFile(path.join(ROOT, 'dsh/cordis.patch.yml'), 'utf8')
-  assert.match(patch, /id: yiai-image-gen/)
-  assert.match(patch, /name: yiai-image-gen/)
+  assert.match(patch, /id: yiai-tools/)
+  assert.match(patch, /name: yiai-tools/)
   assert.equal(pkg.dsh?.bundle?.patch, './dsh/cordis.patch.yml')
   const entry = await fs.readFile(path.join(ROOT, 'dsh/index.js'), 'utf8')
-  assert.match(entry, /export const name = 'yiai-image-gen'/)
+  assert.match(entry, /export const name = 'yiai-tools'/)
   assert.match(entry, /includeDefaultRoots: false/)
-  assert.match(entry, /providerName: 'yiai-image-gen'/)
+  assert.match(entry, /providerName: 'yiai-tools'/)
   assert.match(entry, /plugins\/yiai-image-gen\/skills/)
+  assert.match(entry, /plugins\/yiai-video-gen\/skills/)
   assert.match(entry, /registerImageConfigRoute/)
   assert.match(entry, /ctx\.inject\(\['webServer', 'connection'\]/)
 })
@@ -72,12 +77,12 @@ test('the DSH client and host share the settings route and slots', async () => {
   const client = await fs.readFile(path.join(ROOT, 'dsh/client.js'), 'utf8')
   const api = await fs.readFile(path.join(ROOT, 'dsh/image-config-api.mjs'), 'utf8')
   assert.match(client, /window\.__ModuleLoader__\.load\(\{/)
-  assert.match(client, /id: 'yiai-image-gen'/)
-  assert.match(client, /CONFIG_ROUTE = 'yiai-image-gen\/config'/)
+  assert.match(client, /id: 'yiai-tools'/)
+  assert.match(client, /CONFIG_ROUTE = 'yiai-tools\/config'/)
   assert.match(client, /'conversation\.input\.left'/)
   assert.doesNotMatch(client, /conversation\.composer\.dock/)
   assert.match(client, /'shell\.overlay'/)
-  assert.match(api, /IMAGE_CONFIG_PATH = '\/yiai-image-gen\/config'/)
+  assert.match(api, /IMAGE_CONFIG_PATH = '\/yiai-tools\/config'/)
 })
 
 test('the DSH client locale dictionaries stay balanced', async () => {
@@ -117,19 +122,29 @@ test('the icon is a small SVG and metadata is present in both locales', async ()
   }
 })
 
-test('the shared skill has valid frontmatter and points at the actual script', async () => {
-  const skillPath = path.join(ROOT, 'plugins/yiai-image-gen/skills/yiai-image-gen/SKILL.md')
-  const skill = await fs.readFile(skillPath, 'utf8')
-  assert.match(skill, /^---\r?\n/)
-  assert.match(skill, /\nname:\s*yiai-image-gen\s*\r?\n/)
-  assert.match(skill, /\ndescription:\s*\S/)
-  assert.match(skill, /scripts\/generate\.mjs/)
-  await fs.access(path.join(ROOT, 'plugins/yiai-image-gen/skills/yiai-image-gen/scripts/generate.mjs'))
+test('both bundled skills have valid frontmatter and point at their actual scripts', async () => {
+  for (const skillName of ['yiai-image-gen', 'yiai-video-gen']) {
+    const skillPath = path.join(ROOT, `plugins/${skillName}/skills/${skillName}/SKILL.md`)
+    const skill = await fs.readFile(skillPath, 'utf8')
+    assert.match(skill, /^---\r?\n/)
+    assert.match(skill, new RegExp(`\\nname:\\s*${skillName}\\s*\\r?\\n`))
+    assert.match(skill, /\ndescription:\s*\S/)
+    assert.match(skill, /scripts\/generate\.mjs/)
+    await fs.access(path.join(ROOT, `plugins/${skillName}/skills/${skillName}/scripts/generate.mjs`))
+  }
 })
 
-test('the repository ignores local configuration, generated images and task records', async () => {
+test('the repository ignores local configuration, generated media and task records', async () => {
   const ignore = await fs.readFile(path.join(ROOT, '.gitignore'), 'utf8')
-  for (const pattern of ['node_modules/', '.yiai-image-gen/', 'yiai-images/', '.yiai-image-gen-jobs/', '.env']) {
+  for (const pattern of [
+    'node_modules/',
+    '.yiai-image-gen/',
+    'yiai-images/',
+    '.yiai-image-gen-jobs/',
+    'yiai-videos/',
+    '.yiai-video-gen-jobs/',
+    '.env',
+  ]) {
     assert.ok(ignore.includes(pattern), `.gitignore must include ${pattern}`)
   }
 })

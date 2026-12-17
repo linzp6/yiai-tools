@@ -1,12 +1,12 @@
 window.__ModuleLoader__.load({
-  id: 'yiai-image-gen',
+  id: 'yiai-tools',
   factory(require) {
     const React = require('react')
     const h = React.createElement
     const { Fragment, useEffect, useId, useRef, useState } = React
 
-    const NS = 'yiai-image-gen'
-    const CONFIG_ROUTE = 'yiai-image-gen/config'
+    const NS = 'yiai-tools'
+    const CONFIG_ROUTE = 'yiai-tools/config'
 
     const zh = {
       'imageConfig.button': '生图配置',
@@ -1105,17 +1105,17 @@ window.__ModuleLoader__.load({
       inject: ['slots', 'locale'],
       apply(ctx) {
         const store = createOpenStore()
-        ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'yiai-image-gen: image config dictionaries')
+        ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'yiai-tools: image config dictionaries')
         ctx.slots.inject('conversation.input.left', () => ctx.slots.register({
           name: 'conversation.input.left',
-          id: 'yiai-image-gen-settings',
+          id: 'yiai-tools-settings',
           order: 20,
           locale: NS,
           inject: () => ({ store }),
         }, ImageSettingsTrigger))
         ctx.slots.inject('shell.overlay', () => ctx.slots.register({
           name: 'shell.overlay',
-          id: 'yiai-image-gen-settings-dialog',
+          id: 'yiai-tools-settings-dialog',
           locale: NS,
           inject: () => ({ store }),
         }, ImageSettingsDialog))

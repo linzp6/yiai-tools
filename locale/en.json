@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "YiAI Image Gen",
-    "description": "Generate and edit images through your self-hosted YiAI gateway. Adds an image settings button in the DSH chat composer toolbar for the default model and generation parameters."
+    "title": "YiAI Image & Video",
+    "description": "Generate and edit images and videos through your self-hosted YiAI gateway. Includes a DSH image settings button and CLI support for Seedance, MiniMax, and HappyHorse video."
   }
 }

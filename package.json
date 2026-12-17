@@ -1,7 +1,7 @@
 {
-  "name": "yiai-image-gen",
-  "version": "0.3.2",
-  "description": "通过自托管的 YiAI 网关，在 Agent 客户端中生成和修改图片；DSH 聊天输入框内提供生图配置按钮。",
+  "name": "yiai-tools",
+  "version": "0.4.0",
+  "description": "通过自托管的 YiAI 网关，在 Agent 客户端中生成和修改图片、GIF 动图和视频；DSH 聊天输入框内提供生图配置按钮。",
   "icon": "plugins/yiai-image-gen/assets/plugin-icon.svg",
   "type": "module",
   "main": "./dsh/index.js",
@@ -16,6 +16,7 @@
     "locale/",
     "plugins/yiai-image-gen/skills/",
     "plugins/yiai-image-gen/assets/plugin-icon.svg",
+    "plugins/yiai-video-gen/skills/",
     "README.md",
     "LICENSE"
   ],
@@ -34,8 +35,8 @@
     }
   },
   "scripts": {
-    "test": "node --test test/cli.test.mjs test/config.test.mjs test/http.test.mjs test/images.test.mjs test/plan.test.mjs test/profiles.test.mjs test/jobs.test.mjs test/proxy.test.mjs test/defaults.test.mjs test/preferences.test.mjs test/dsh-ui.test.mjs dsh/package.test.mjs",
-    "check": "node --check dsh/index.js && node --check dsh/client.js && node --check dsh/image-config-api.mjs && node --check plugins/yiai-image-gen/skills/yiai-image-gen/scripts/generate.mjs && npm test"
+    "test": "node --test test/cli.test.mjs test/config.test.mjs test/http.test.mjs test/images.test.mjs test/plan.test.mjs test/profiles.test.mjs test/jobs.test.mjs test/proxy.test.mjs test/defaults.test.mjs test/preferences.test.mjs test/dsh-ui.test.mjs test/video-providers.test.mjs test/video-cli.test.mjs dsh/package.test.mjs",
+    "check": "node --check dsh/index.js && node --check dsh/client.js && node --check dsh/image-config-api.mjs && node --check plugins/yiai-image-gen/skills/yiai-image-gen/scripts/generate.mjs && node --check plugins/yiai-video-gen/skills/yiai-video-gen/scripts/generate.mjs && npm test"
   },
   "peerDependencies": {
     "@deepseek-ai/dsh-skill-filesystem": "*"
@@ -54,6 +55,7 @@
     "dsh",
     "dsh-plugin",
     "image-generation",
+    "video-generation",
     "agent-skill"
   ],
   "license": "LGPL-3.0-or-later"

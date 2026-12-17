@@ -12,3 +12,5 @@ Thumbs.db
 .tmp-test-config/
 yiai-images/
 .yiai-image-gen-jobs/
+yiai-videos/
+.yiai-video-gen-jobs/

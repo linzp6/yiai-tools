@@ -13,7 +13,7 @@ import {
 } from '../plugins/yiai-image-gen/skills/yiai-image-gen/scripts/lib/profiles.mjs'
 import { CliError, redactText, truncate } from '../plugins/yiai-image-gen/skills/yiai-image-gen/scripts/lib/util.mjs'
 
-export const IMAGE_CONFIG_PATH = '/yiai-image-gen/config'
+export const IMAGE_CONFIG_PATH = '/yiai-tools/config'
 
 const BODY_LIMIT_BYTES = 64 * 1024
 const DEFAULT_FIELDS = new Set([
@@ -342,6 +342,6 @@ export function registerImageConfigRoute(ctx) {
       path: IMAGE_CONFIG_PATH,
       handler,
     }),
-    `yiai-image-gen: GET/POST ${IMAGE_CONFIG_PATH}`,
+    `yiai-tools: GET/POST ${IMAGE_CONFIG_PATH}`,
   )
 }
