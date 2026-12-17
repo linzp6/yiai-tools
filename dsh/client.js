@@ -98,22 +98,25 @@ window.__ModuleLoader__.load({
 .yiai-imgcfg-button {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   box-sizing: border-box;
-  padding: 5px 10px;
-  border: 1px solid var(--dsw-alias-border-l3);
-  border-radius: 999px;
-  background: var(--dsw-alias-bg-layer-2);
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--dsw-radius-sm);
+  background: transparent;
   color: var(--dsw-alias-label-secondary);
   font: inherit;
-  font-size: 12px;
-  line-height: 18px;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
 }
-.yiai-imgcfg-button:hover {
-  background: var(--dsw-alias-interactive-bg-hover-solid);
-  color: var(--dsw-alias-label-primary);
+@media (hover: hover) {
+  .yiai-imgcfg-button:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
 }
 .yiai-imgcfg-overlay {
   position: absolute;
@@ -504,6 +507,7 @@ window.__ModuleLoader__.load({
         h('button', {
           type: 'button',
           className: 'yiai-imgcfg-button',
+          'aria-label': tr('imageConfig.button'),
           'aria-haspopup': 'dialog',
           'aria-expanded': open,
           onClick: () => { store.set(true) },
@@ -1102,8 +1106,8 @@ window.__ModuleLoader__.load({
       apply(ctx) {
         const store = createOpenStore()
         ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'yiai-image-gen: image config dictionaries')
-        ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
-          name: 'conversation.composer.dock',
+        ctx.slots.inject('conversation.input.left', () => ctx.slots.register({
+          name: 'conversation.input.left',
           id: 'yiai-image-gen-settings',
           order: 20,
           locale: NS,
