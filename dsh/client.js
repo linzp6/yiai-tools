@@ -58,6 +58,8 @@ window.__ModuleLoader__.load({
       'videoConfig.save': '保存',
       'videoConfig.saving': '保存中…',
       'videoConfig.saved': '已保存，后续新视频会使用这些默认值。',
+      'videoConfig.unsavedDefaults': '当前模型还没有保存的视频默认参数；下方显示的是建议值，点击“保存”后才会写入视频配置并供 CLI 使用。',
+      'videoConfig.unsupportedModel': '（当前插件不支持该模型）',
       'videoConfig.loading': '正在读取视频模型和当前配置…',
       'videoConfig.loadFailed': '读取配置失败：{message}',
       'videoConfig.saveFailed': '保存失败：{message}',
@@ -89,7 +91,7 @@ window.__ModuleLoader__.load({
       'videoConfig.aspectConcreteRequired': 'MiniMax 默认比例必须是具体比例，不能是 adaptive。',
       'videoConfig.contentRequired': '提示词/图片内容仍需每次生成时提供；这里只保存默认生成参数。',
       'videoConfig.requiredHint': '标有“必填”的字段保存前必须填写，否则新请求可能缺少模型必需参数。',
-      'videoConfig.footnote': '这些默认值按模型保存，与视频 CLI 共用（~/.yiai-image-gen/video-config.json）。保存时会把所选模型设为默认视频模型；这里只保存配置，不会生成视频或扣费。请求中显式传入的参数仍然优先，实际支持与结果以模型和网关为准。',
+      'videoConfig.footnote': '这些默认值按模型保存，与视频 CLI 共用（{path}）。保存时会把所选模型设为默认视频模型；这里只保存配置，不会生成视频或扣费。请求中显式传入的参数仍然优先，实际支持与结果以模型和网关为准。',
       'videoConfig.sourceNote': '只保存默认值；修改后不会自动创建视频任务。',
       'videoConfig.reopenToRetry': '关闭后重新打开即可重新读取模型列表。',
       'videoConfig.officialDocs': '官方参数说明：',
@@ -160,6 +162,8 @@ window.__ModuleLoader__.load({
       'videoConfig.save': 'Save',
       'videoConfig.saving': 'Saving…',
       'videoConfig.saved': 'Saved. New videos will use these defaults.',
+      'videoConfig.unsavedDefaults': 'No video defaults are saved for this model yet. The values below are suggestions; click Save to write them to the video config for the CLI to use.',
+      'videoConfig.unsupportedModel': ' (unsupported by this plugin)',
       'videoConfig.loading': 'Loading video models and current settings…',
       'videoConfig.loadFailed': 'Failed to load settings: {message}',
       'videoConfig.saveFailed': 'Failed to save: {message}',
@@ -191,7 +195,7 @@ window.__ModuleLoader__.load({
       'videoConfig.aspectConcreteRequired': 'MiniMax needs a concrete default aspect ratio; adaptive is not allowed.',
       'videoConfig.contentRequired': 'Prompt/image content is still required for each generation; this panel only saves default generation parameters.',
       'videoConfig.requiredHint': 'Fields marked Required must be filled before saving, so new requests do not miss required model parameters.',
-      'videoConfig.footnote': 'These defaults are stored per model and shared with the video CLI (~/.yiai-image-gen/video-config.json). Saving also sets the selected model as the default video model. This panel only saves settings; it does not generate videos or incur charges. Parameters explicitly supplied in a request still take precedence; actual support and results depend on the model and gateway.',
+      'videoConfig.footnote': 'These defaults are stored per model and shared with the video CLI ({path}). Saving also sets the selected model as the default video model. This panel only saves settings; it does not generate videos or incur charges. Parameters explicitly supplied in a request still take precedence; actual support and results depend on the model and gateway.',
       'videoConfig.sourceNote': 'Only defaults are saved; changing them does not create a video task.',
       'videoConfig.reopenToRetry': 'Close and reopen this dialog to reload the model list.',
       'videoConfig.officialDocs': 'Official parameter reference:',
@@ -1241,7 +1245,8 @@ window.__ModuleLoader__.load({
       const label = model.familyLabel || model.providerLabel
       if (label) parts.push(label)
       let text = parts.join(' — ')
-      if (model.notInList) text += ` ${tr('videoConfig.notInList')}`
+      if (model.unsupported) text += ` ${tr('videoConfig.unsupportedModel')}`
+      else if (model.notInList) text += ` ${tr('videoConfig.notInList')}`
       return text
     }
 
@@ -1274,8 +1279,11 @@ window.__ModuleLoader__.load({
 
     function videoFormFromData(data, modelId) {
       const model = videoModelFor(data, modelId || data?.defaultModel || '')
-      if (!model || !model.spec) {
+      if (!model) {
         return { model: '', duration: '', resolution: '', aspect: '' }
+      }
+      if (!model.spec) {
+        return { model: model.id, duration: '', resolution: '', aspect: '' }
       }
       const fields = model.spec.fields || {}
       const stored = data?.generationDefaults?.[model.id] || {}
@@ -1379,6 +1387,7 @@ window.__ModuleLoader__.load({
       const [saved, setSaved] = useState(false)
       const abortRef = useRef(null)
       const dialogRef = useRef(null)
+      const draftsRef = useRef({})
       const headingId = useId()
       const subtitleId = useId()
       const feedbackId = useId()
@@ -1387,6 +1396,7 @@ window.__ModuleLoader__.load({
         abortRef.current?.abort()
         const controller = new AbortController()
         abortRef.current = controller
+        draftsRef.current = {}
         setLoading(true)
         setLoadError(null)
         setSaveError(null)
@@ -1505,6 +1515,7 @@ window.__ModuleLoader__.load({
         setLoadError(null)
         setSaveError(null)
         setSaved(false)
+        draftsRef.current = {}
         store.set(false)
       }
 
@@ -1520,7 +1531,10 @@ window.__ModuleLoader__.load({
 
       function handleModelChange(event) {
         if (!data || !form) return
-        setForm(videoFormFromData(data, event.target.value))
+        const nextModel = event.target.value
+        if (form.model) draftsRef.current[form.model] = form
+        const draft = draftsRef.current[nextModel]
+        setForm(draft ? { ...draft, model: nextModel } : videoFormFromData(data, nextModel))
         markChanged()
       }
 
@@ -1598,6 +1612,7 @@ window.__ModuleLoader__.load({
           }
           setData(nextData)
           setForm(videoFormFromData(nextData, body.defaultModel))
+          draftsRef.current = {}
           setSaved(true)
         } catch (error) {
           if (error?.name !== 'AbortError') {
@@ -1620,7 +1635,9 @@ window.__ModuleLoader__.load({
         const spec = model?.spec || null
         const fields = spec?.fields || {}
         const modelError = localVideoModelError(data, tr)
-        const showNoModels = !modelError && models.length === 0
+        const showNoModels = !modelError && (Boolean(data.modelWarning) || models.length === 0)
+        const savedDefaults = form.model ? data?.generationDefaults?.[form.model] : null
+        const hasSavedDefaults = Boolean(savedDefaults && typeof savedDefaults === 'object' && Object.keys(savedDefaults).length > 0)
         const disabled = saving || loading
         const children = []
 
@@ -1675,6 +1692,12 @@ window.__ModuleLoader__.load({
             }, tr('videoConfig.noSpec')))
           }
         } else {
+          if (!hasSavedDefaults) {
+            children.push(h('p', {
+              key: 'unsaved-defaults',
+              className: 'yiai-imgcfg-note yiai-imgcfg-warning',
+            }, tr('videoConfig.unsavedDefaults')))
+          }
           if (asArray(spec.requiredForDefault).length > 0) {
             children.push(h('p', {
               key: 'required-hint',
@@ -1814,7 +1837,9 @@ window.__ModuleLoader__.load({
         children.push(h('p', {
           key: 'footnote',
           className: 'yiai-imgcfg-footnote',
-        }, tr('videoConfig.footnote')))
+        }, tr('videoConfig.footnote', {
+          path: data.videoConfigPath || '~/.yiai-image-gen/video-config.json',
+        })))
 
         return h('div', { className: 'yiai-imgcfg-body' }, children)
       }

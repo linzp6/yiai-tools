@@ -84,16 +84,21 @@ export async function getVideoConfigState(options = {}) {
 
   if (settings.defaultModel && !models.some((item) => item.id === settings.defaultModel)) {
     const provider = detectProvider(settings.defaultModel)
-    if (provider && !isVideoEditModel(settings.defaultModel)) {
-      const spec = getVideoModelSpec(provider, settings.defaultModel)
-      if (spec) {
-        models.unshift(modelInfo({
-          id: settings.defaultModel,
-          provider,
-          providerLabel: spec.providerLabel,
-        }, spec, { notInList: !modelError }))
-      }
-    }
+    const supportedProvider = provider && !isVideoEditModel(settings.defaultModel)
+      ? provider
+      : null
+    const spec = supportedProvider
+      ? getVideoModelSpec(supportedProvider, settings.defaultModel)
+      : null
+    models.unshift({
+      id: settings.defaultModel,
+      provider: spec ? supportedProvider : null,
+      providerLabel: spec?.providerLabel || '',
+      familyLabel: spec?.familyLabel || '',
+      notInList: spec ? !modelError : true,
+      unsupported: !spec,
+      spec,
+    })
   }
 
   return {
@@ -102,6 +107,7 @@ export async function getVideoConfigState(options = {}) {
     defaultModel: settings.defaultModel,
     defaultModelSource: settings.defaultModelSource,
     generationDefaults: settings.videoGenerationDefaults,
+    videoConfigPath: settings.videoConfigPath,
     models,
     modelError,
     modelErrorCode,

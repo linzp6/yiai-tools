@@ -114,6 +114,7 @@ test('DSH video config state reports model specs, saved defaults and never expos
     assert.equal(minimaxMax.spec.fields.resolution.suggested, '768P')
     assert.deepEqual(minimaxMax.spec.fields.resolution.options, ['480P', '768P'])
     assert.equal(state.modelError, null)
+    assert.equal(state.videoConfigPath, path.join(stateDir, 'video-config.json'))
     assert.ok(!JSON.stringify(state).includes(API_KEY))
     assert.ok(!JSON.stringify(state).includes('apiKey'))
     assert.equal(modelServer.requests.length, 1)
@@ -132,6 +133,67 @@ test('DSH video config state reports model specs, saved defaults and never expos
     assert.equal(missing.models.length, 1)
     assert.equal(missing.models[0].id, SEEDANCE)
     assert.equal(modelServer.requests.length, 1)
+  } finally {
+    await modelServer.close()
+    await removeTempDir(root)
+  }
+})
+
+test('video config state preserves defaults that are unsupported or not in the visible list', async () => {
+  const root = await makeTempDir()
+  let visible = [{ id: MINIMAX }]
+  const modelServer = await startServer((req, res) => {
+    if (req.method === 'GET' && req.url === '/v1/models') {
+      sendJson(res, 200, { data: visible })
+      return
+    }
+    sendJson(res, 404, { error: { message: 'not found' } })
+  })
+  try {
+    const stateDir = path.join(root, 'state')
+    await fs.mkdir(stateDir, { recursive: true })
+    const configPath = path.join(stateDir, 'video-config.json')
+    const env = cleanEnv({
+      YIAI_IMAGE_BASE_URL: modelServer.baseUrl,
+      YIAI_IMAGE_API_KEY: API_KEY,
+      YIAI_IMAGE_CONFIG_DIR: stateDir,
+    })
+    const options = { env, cwd: root, homeDir: root }
+
+    await fs.writeFile(configPath, JSON.stringify({ default_model: 'my-custom-video' }), 'utf8')
+    let state = await getVideoConfigState(options)
+    assert.equal(state.defaultModel, 'my-custom-video')
+    assert.deepEqual(state.models.map((model) => model.id), ['my-custom-video', MINIMAX])
+    assert.equal(state.models[0].unsupported, true)
+    assert.equal(state.models[0].notInList, true)
+    assert.equal(state.models[0].spec, null)
+    assert.equal(state.models[1].id, MINIMAX)
+    assert.equal(state.modelWarning, null)
+
+    await fs.writeFile(configPath, JSON.stringify({
+      default_model: SEEDANCE,
+      generation_defaults: {
+        [SEEDANCE]: { duration: 5, resolution: '720p', aspect: 'adaptive' },
+      },
+    }), 'utf8')
+    state = await getVideoConfigState(options)
+    assert.equal(state.models[0].id, SEEDANCE)
+    assert.equal(state.models[0].unsupported, false)
+    assert.equal(state.models[0].notInList, true)
+    assert.equal(state.models[0].spec.familyLabel, 'Seedance 2.0')
+    assert.deepEqual(state.generationDefaults[SEEDANCE], {
+      duration: 5,
+      resolution: '720p',
+      aspect: 'adaptive',
+    })
+    assert.equal(state.modelWarning, null)
+
+    visible = [{ id: 'gpt-image-2' }]
+    state = await getVideoConfigState(options)
+    assert.match(state.modelWarning, /没有已知的视频模型/)
+    assert.equal(state.models.length, 1)
+    assert.equal(state.models[0].id, SEEDANCE)
+    assert.equal(state.models[0].notInList, true)
   } finally {
     await modelServer.close()
     await removeTempDir(root)

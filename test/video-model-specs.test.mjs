@@ -73,6 +73,10 @@ test('Seedance model specs expose official resolution, duration and ratio constr
 
   const older = getVideoModelSpec('seedance', 'doubao-seedance-1-0-pro-250528')
   assert.deepEqual(older.fields.resolution.options, ['480p', '720p', '1080p'])
+  const olderFast = getVideoModelSpec('seedance', 'doubao-seedance-1-0-fast-250528')
+  assert.deepEqual(olderFast.fields.resolution.options, ['480p', '720p', '1080p'])
+  assert.equal(olderFast.noteKeys.includes('seedance-small-resolution'), false)
+  assert.equal(mini.noteKeys.includes('seedance-small-resolution'), true)
 })
 
 test('saved model defaults enforce required fields and per-model option lists', () => {

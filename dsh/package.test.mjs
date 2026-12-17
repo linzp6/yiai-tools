@@ -90,8 +90,15 @@ test('the DSH client and host share the settings route and slots', async () => {
   assert.match(client, /id: 'yiai-tools-video-settings-dialog'/)
   assert.match(client, /function VideoSettingsTrigger\(/)
   assert.match(client, /function VideoSettingsDialog\(/)
+  assert.match(client, /videoConfig\.unsavedDefaults/)
+  assert.match(client, /videoConfig\.unsupportedModel/)
+  assert.match(client, /data\.modelWarning/)
+  assert.match(client, /data\.videoConfigPath/)
+  assert.match(client, /draftsRef\.current\[form\.model\]/)
   assert.match(api, /IMAGE_CONFIG_PATH = '\/yiai-tools\/config'/)
   assert.match(videoApi, /VIDEO_CONFIG_PATH = '\/yiai-tools\/video-config'/)
+  assert.match(videoApi, /unsupported: !spec/)
+  assert.match(videoApi, /videoConfigPath: settings\.videoConfigPath/)
 })
 
 test('the DSH client locale dictionaries stay balanced', async () => {

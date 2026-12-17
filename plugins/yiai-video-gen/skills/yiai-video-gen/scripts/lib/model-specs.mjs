@@ -202,6 +202,9 @@ function seedanceSpec(model, version, variant) {
   } else {
     allowCustomResolution = true
   }
+  const smallResolution = resolutionOptions?.length === 2
+    && resolutionOptions[0] === '480p'
+    && resolutionOptions[1] === '720p'
 
   const familyLabel = is25
     ? (variant === 'flash' ? 'Seedance 2.5 Flash' : variant === 'mini' ? 'Seedance 2.5 Mini' : 'Seedance 2.5')
@@ -215,7 +218,7 @@ function seedanceSpec(model, version, variant) {
   const allowAuto = is25 || is20
   const noteKeys = ['seedance-content-required', 'seedance-ratio-default']
   if (is25) noteKeys.push('seedance-2-5-duration')
-  if (isFast || isFlash) noteKeys.push('seedance-small-resolution')
+  if (smallResolution) noteKeys.push('seedance-small-resolution')
   if (allowAuto) noteKeys.push('seedance-auto-duration')
 
   return {
