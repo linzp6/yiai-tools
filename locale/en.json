@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "YiAI Image Gen",
-    "description": "Generate and edit images through your self-hosted YiAI gateway."
+    "description": "Generate and edit images through your self-hosted YiAI gateway. Adds an image settings button in the DSH chat composer for the default model and generation parameters."
   }
 }

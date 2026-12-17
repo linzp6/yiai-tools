@@ -1,7 +1,6 @@
 import fs from 'node:fs/promises'
 import {
   MAX_CONCURRENCY,
-  MODEL_LIST_TIMEOUT_MS,
   PLUGIN_NAME,
   VERSION,
 } from './constants.mjs'
@@ -16,7 +15,6 @@ import {
   setBaseUrl,
   setDefaultModel,
 } from './config.mjs'
-import { extractErrorMessage, requestBuffer } from './http.mjs'
 import {
   downloadImageWithRetries,
   readPendingDownload,
@@ -30,10 +28,12 @@ import {
   summarizeJob,
   updateJobAfterDownload,
 } from './jobs.mjs'
+import { fetchVisibleModels } from './models.mjs'
 import {
   createPlan,
   previewRequest,
 } from './plan.mjs'
+import { applyGenerationDefaults } from './preferences.mjs'
 import {
   availableProfileIds,
   imageModelCandidates,
@@ -41,7 +41,7 @@ import {
   validateProfilesData,
 } from './profiles.mjs'
 import { runPaidPlan } from './runner.mjs'
-import { normalizeBaseUrl, apiUrl } from './url.mjs'
+import { normalizeBaseUrl } from './url.mjs'
 import {
   CliError,
   describeFsError,
@@ -320,6 +320,44 @@ function describeSource(source) {
   return '未配置'
 }
 
+const DEFAULT_FIELD_ORDER = ['aspect', 'resolution', 'size', 'quality', 'background', 'output_format']
+const DEFAULT_FIELD_LABELS = {
+  aspect: '比例',
+  resolution: '分辨率',
+  size: '尺寸',
+  quality: '质量',
+  background: '背景',
+  output_format: '输出格式',
+}
+
+function formatDefaultFields(fields) {
+  const parts = []
+  for (const field of DEFAULT_FIELD_ORDER) {
+    if (fields[field] !== undefined && fields[field] !== null && fields[field] !== '') {
+      parts.push(`${DEFAULT_FIELD_LABELS[field]}=${fields[field]}`)
+    }
+  }
+  return parts.join('，')
+}
+
+function appliedDefaultFields(input, applied) {
+  const fields = {
+    aspect: input.aspect,
+    resolution: input.resolution,
+    size: input.size,
+    quality: input.quality,
+    background: input.background,
+    output_format: input.outputFormat,
+  }
+  const selected = {}
+  for (const field of applied) {
+    if (fields[field] !== undefined && fields[field] !== null && fields[field] !== '') {
+      selected[field] = fields[field]
+    }
+  }
+  return formatDefaultFields(selected)
+}
+
 async function handleConfigPath(ctx) {
   ctx.io.out(configPath(ctx))
   return 0
@@ -338,6 +376,14 @@ async function handleGetConfig(ctx) {
   ctx.io.out(`YiAI base URL: ${settings.base?.baseUrl || '（未配置）'}（来源：${describeSource(settings.baseSource)}）`)
   ctx.io.out(`API Key: ${settings.apiKey ? maskSecret(settings.apiKey) : '（未配置）'}（来源：${describeSource(settings.apiKeySource)}）`)
   ctx.io.out(`Default model: ${settings.defaultModel}（${settings.defaultModelSource === 'config' ? '已由用户选择' : '默认值，尚未选择'}）`)
+  const generationDefaults = Object.entries(settings.generationDefaults || {})
+  if (generationDefaults.length === 0) {
+    ctx.io.out('Generation defaults: （未设置）')
+  } else {
+    for (const [profileId, fields] of generationDefaults) {
+      ctx.io.out(`Generation defaults (${profileId}): ${formatDefaultFields(fields) || '（未设置）'}`)
+    }
+  }
   ctx.io.out(`Config file exists: ${loaded.exists ? 'yes' : 'no'}`)
   warnInsecure(settings.base, ctx.io.err)
   return 0
@@ -368,7 +414,7 @@ async function handleChooseModel(ctx, rawSelection) {
   const settings = await loadSettings(ctx)
   missingCredentials(settings)
   warnInsecure(settings.base, ctx.io.err)
-  const models = await fetchVisibleModels(settings, ctx)
+  const models = await fetchVisibleModels(settings, { signal: ctx.signal, env: ctx.env })
   const candidates = imageModelCandidates(models)
   ctx.io.out(`YiAI: ${settings.base.baseUrl}`)
   const selection = rawSelection === null || rawSelection === undefined ? null : String(rawSelection).trim()
@@ -413,53 +459,11 @@ async function handleChooseModel(ctx, rawSelection) {
   return 0
 }
 
-async function fetchVisibleModels(settings, ctx) {
-  missingCredentials(settings)
-  let response
-  try {
-    response = await requestBuffer(apiUrl(settings.base, 'models'), {
-      method: 'GET',
-      headers: {
-        Authorization: `Bearer ${settings.apiKey}`,
-        Accept: 'application/json',
-      },
-      timeoutMs: MODEL_LIST_TIMEOUT_MS,
-      signal: ctx.signal,
-      env: ctx.env,
-    })
-  } catch (error) {
-    throw new CliError(`请求 /v1/models 失败：${truncate(error.message, 400)}`, {
-      code: error.code || 'model_list_failed',
-    })
-  }
-  if (response.statusCode < 200 || response.statusCode >= 300) {
-    const message = redactText(extractErrorMessage(response.body, response.statusCode), [settings.apiKey])
-    throw new CliError(
-      `请求 /v1/models 返回 HTTP ${response.statusCode}：${truncate(message, 500)}`,
-      { code: 'model_list_failed' },
-    )
-  }
-  let parsed
-  try {
-    parsed = JSON.parse(response.body.toString('utf8'))
-  } catch {
-    throw new CliError('/v1/models 返回的内容不是有效 JSON。', { code: 'model_list_invalid' })
-  }
-  let models
-  if (Array.isArray(parsed)) models = parsed
-  else if (Array.isArray(parsed?.data)) models = parsed.data
-  else if (Array.isArray(parsed?.models)) models = parsed.models
-  else {
-    throw new CliError('/v1/models 返回格式不符合预期，缺少 data 数组。', { code: 'model_list_invalid' })
-  }
-  return models
-}
-
 async function handleListModels(ctx) {
   const settings = await loadSettings(ctx)
   missingCredentials(settings)
   warnInsecure(settings.base, ctx.io.err)
-  const models = await fetchVisibleModels(settings, ctx)
+  const models = await fetchVisibleModels(settings, { signal: ctx.signal, env: ctx.env })
   const candidates = imageModelCandidates(models)
   ctx.io.out(`YiAI: ${settings.base.baseUrl}`)
   ctx.io.out(`Total models: ${models.length}; visible image candidates: ${candidates.length}`)
@@ -640,10 +644,23 @@ async function handleGenerate(ctx, parsed) {
     timeoutSeconds: parsed.timeoutSeconds,
   }
 
+  let appliedDefaults = []
+  if (!input.edit) {
+    const effectiveModel = input.model || settings.defaultModel
+    const profile = resolveProfile(effectiveModel, input.profile || 'auto')
+    appliedDefaults = applyGenerationDefaults(input, {
+      defaults: settings.generationDefaults?.[profile.id],
+    })
+  }
+
   const plan = await createPlan(input, {
     defaultModel: settings.defaultModel,
     cwd: ctx.cwd,
   })
+  if (appliedDefaults.length > 0) {
+    const summary = appliedDefaultFields(input, appliedDefaults)
+    if (summary) plan.warnings.push(`已应用保存的默认生图参数（${plan.profileLabel}）：${summary}`)
+  }
 
   if (parsed.dryRun) {
     ctx.io.out('Dry run：不会发起网络请求，也不需要 API Key。')

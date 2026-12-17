@@ -1,12 +1,13 @@
 {
   "name": "yiai-image-gen",
-  "version": "0.2.0",
-  "description": "通过自托管的 YiAI 网关，在 Agent 客户端中生成和修改图片。",
+  "version": "0.3.0",
+  "description": "通过自托管的 YiAI 网关，在 Agent 客户端中生成和修改图片；DSH 对话区提供生图配置按钮。",
   "icon": "plugins/yiai-image-gen/assets/plugin-icon.svg",
   "type": "module",
   "main": "./dsh/index.js",
   "exports": {
     ".": "./dsh/index.js",
+    "./client": "./dsh/client.js",
     "./locale/*": "./locale/*",
     "./package.json": "./package.json"
   },
@@ -21,11 +22,20 @@
   "dsh": {
     "bundle": {
       "patch": "./dsh/cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-locale"
+      ]
     }
   },
   "scripts": {
-    "test": "node --test test/cli.test.mjs test/config.test.mjs test/http.test.mjs test/images.test.mjs test/plan.test.mjs test/profiles.test.mjs test/jobs.test.mjs test/proxy.test.mjs dsh/package.test.mjs",
-    "check": "node --check dsh/index.js && node --check plugins/yiai-image-gen/skills/yiai-image-gen/scripts/generate.mjs && npm test"
+    "test": "node --test test/cli.test.mjs test/config.test.mjs test/http.test.mjs test/images.test.mjs test/plan.test.mjs test/profiles.test.mjs test/jobs.test.mjs test/proxy.test.mjs test/defaults.test.mjs test/preferences.test.mjs test/dsh-ui.test.mjs dsh/package.test.mjs",
+    "check": "node --check dsh/index.js && node --check dsh/client.js && node --check dsh/image-config-api.mjs && node --check plugins/yiai-image-gen/skills/yiai-image-gen/scripts/generate.mjs && npm test"
   },
   "peerDependencies": {
     "@deepseek-ai/dsh-skill-filesystem": "*"

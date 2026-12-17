@@ -18,6 +18,16 @@ test('package metadata and the bundled runtime report the same version', async (
   assert.equal(pkg.type, 'module')
   assert.equal(pkg.main, './dsh/index.js')
   assert.equal(pkg.dsh?.bundle?.patch, './dsh/cordis.patch.yml')
+  assert.equal(pkg.exports?.['./client'], './dsh/client.js')
+  assert.equal(pkg.dsh?.client?.platform, 'web')
+  assert.equal(pkg.dsh?.client?.immediately, true)
+  for (const packageId of [
+    '@deepseek-ai/dsh-client-ui-conversation',
+    '@deepseek-ai/dsh-client-ui-layout',
+    '@deepseek-ai/dsh-client-locale',
+  ]) {
+    assert.ok(pkg.dsh?.client?.inject?.includes(packageId), `client inject must include ${packageId}`)
+  }
   assert.equal(pkg.exports?.['./locale/*'], './locale/*')
   assert.equal(pkg.peerDependenciesMeta?.['@deepseek-ai/dsh-skill-filesystem']?.optional, true)
   assert.equal(pkg.license, 'LGPL-3.0-or-later')
@@ -36,6 +46,8 @@ test('the package publishes both DSH entry files, the shared skill and the icon'
     assert.ok(pkg.files.includes(required), `files must include ${required}`)
   }
   await fs.access(path.join(ROOT, 'dsh/index.js'))
+  await fs.access(path.join(ROOT, 'dsh/client.js'))
+  await fs.access(path.join(ROOT, 'dsh/image-config-api.mjs'))
   await fs.access(path.join(ROOT, 'dsh/cordis.patch.yml'))
   await fs.access(path.join(ROOT, 'LICENSE'))
   await fs.access(path.join(ROOT, 'plugins/yiai-image-gen/skills/yiai-image-gen/scripts/generate.mjs'))
@@ -52,6 +64,39 @@ test('the DSH bundle patch and plugin entry stay aligned', async () => {
   assert.match(entry, /includeDefaultRoots: false/)
   assert.match(entry, /providerName: 'yiai-image-gen'/)
   assert.match(entry, /plugins\/yiai-image-gen\/skills/)
+  assert.match(entry, /registerImageConfigRoute/)
+  assert.match(entry, /ctx\.inject\(\['webServer', 'connection'\]/)
+})
+
+test('the DSH client and host share the settings route and slots', async () => {
+  const client = await fs.readFile(path.join(ROOT, 'dsh/client.js'), 'utf8')
+  const api = await fs.readFile(path.join(ROOT, 'dsh/image-config-api.mjs'), 'utf8')
+  assert.match(client, /window\.__ModuleLoader__\.load\(\{/)
+  assert.match(client, /id: 'yiai-image-gen'/)
+  assert.match(client, /CONFIG_ROUTE = 'yiai-image-gen\/config'/)
+  assert.match(client, /'conversation\.composer\.dock'/)
+  assert.match(client, /'shell\.overlay'/)
+  assert.match(api, /IMAGE_CONFIG_PATH = '\/yiai-image-gen\/config'/)
+})
+
+test('the DSH client locale dictionaries stay balanced', async () => {
+  const client = await fs.readFile(path.join(ROOT, 'dsh/client.js'), 'utf8')
+  const [zhPart, enPart] = client.split('const en = {', 2)
+  const keysOf = (part) => new Set(
+    [...part.matchAll(/'imageConfig\.([^']+)':/g)].map((match) => match[1]),
+  )
+  const zhKeys = keysOf(zhPart)
+  const enKeys = keysOf(enPart)
+  assert.ok(zhKeys.size > 20)
+  assert.deepEqual([...zhKeys].sort(), [...enKeys].sort())
+})
+
+test('the DSH client stays free of host client imports and literal colors', async () => {
+  const client = await fs.readFile(path.join(ROOT, 'dsh/client.js'), 'utf8')
+  assert.doesNotMatch(client, /require\(['"]@deepseek-ai\//)
+  assert.doesNotMatch(client, /#[0-9a-fA-F]{3,8}\b/)
+  assert.doesNotMatch(client, /\brgba?\(/)
+  assert.doesNotMatch(client, /\bhsla?\(/)
 })
 
 test('the icon is a small SVG and metadata is present in both locales', async () => {

@@ -2,6 +2,7 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { DEFAULT_JOBS_FALLBACK, DEFAULT_MODEL, DEFAULT_OUTPUT_FALLBACK } from './constants.mjs'
+import { normalizeGenerationDefaults } from './preferences.mjs'
 import { normalizeBaseUrl } from './url.mjs'
 import {
   CliError,
@@ -10,7 +11,7 @@ import {
   ensureWritableDir,
 } from './util.mjs'
 
-const CONFIG_KEYS = new Set(['base_url', 'api_key', 'default_model'])
+const CONFIG_KEYS = new Set(['base_url', 'api_key', 'default_model', 'generation_defaults'])
 
 export function homeDirectory(homeDir) {
   if (homeDir) return path.resolve(homeDir)
@@ -82,6 +83,10 @@ function parseStoredConfig(text, filePath) {
   if (parsed.default_model !== undefined) {
     config.default_model = validateModelId(parsed.default_model)
   }
+  if (parsed.generation_defaults !== undefined) {
+    const generationDefaults = normalizeGenerationDefaults(parsed.generation_defaults)
+    if (Object.keys(generationDefaults).length > 0) config.generation_defaults = generationDefaults
+  }
   return config
 }
 
@@ -105,6 +110,10 @@ export async function saveConfig({ env = process.env, cwd = process.cwd(), homeD
   if (config.base_url) clean.base_url = normalizeBaseUrl(config.base_url).baseUrl
   if (config.api_key) clean.api_key = validateStoredKey(config.api_key)
   if (config.default_model) clean.default_model = validateModelId(config.default_model)
+  if (config.generation_defaults !== undefined) {
+    const generationDefaults = normalizeGenerationDefaults(config.generation_defaults)
+    if (Object.keys(generationDefaults).length > 0) clean.generation_defaults = generationDefaults
+  }
   try {
     await atomicWriteJson(filePath, clean, { mode: 0o600 })
   } catch (error) {
@@ -159,6 +168,7 @@ export function resolveSettings({ env = process.env, cwd = process.cwd(), homeDi
     apiKeySource: envKey ? 'environment' : config.api_key ? 'config' : 'none',
     defaultModel,
     defaultModelSource: config.default_model ? 'config' : 'default',
+    generationDefaults: config.generation_defaults ? { ...config.generation_defaults } : {},
     configDir: configDirectory({ env, cwd, homeDir }),
     configPath: configPath({ env, cwd, homeDir }),
   }
