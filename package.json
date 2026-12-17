@@ -1,0 +1,50 @@
+{
+  "name": "yiai-image-gen",
+  "version": "0.1.0",
+  "description": "通过自托管的 YiAI 网关，在 Agent 客户端中生成和修改图片。",
+  "icon": "plugins/yiai-image-gen/assets/plugin-icon.svg",
+  "type": "module",
+  "main": "./dsh/index.js",
+  "exports": {
+    ".": "./dsh/index.js",
+    "./locale/*": "./locale/*",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dsh/",
+    "locale/",
+    "plugins/yiai-image-gen/skills/",
+    "plugins/yiai-image-gen/assets/plugin-icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./dsh/cordis.patch.yml"
+    }
+  },
+  "scripts": {
+    "test": "node --test test/cli.test.mjs test/config.test.mjs test/http.test.mjs test/images.test.mjs test/plan.test.mjs test/profiles.test.mjs test/jobs.test.mjs dsh/package.test.mjs",
+    "check": "node --check dsh/index.js && node --check plugins/yiai-image-gen/skills/yiai-image-gen/scripts/generate.mjs && npm test"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-skill-filesystem": "*"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh-skill-filesystem": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "yiai",
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "image-generation",
+    "agent-skill"
+  ],
+  "license": "LGPL-3.0-or-later"
+}

@@ -1,0 +1,14 @@
+node_modules/
+package-lock.json
+*.tgz
+coverage/
+.env
+.env.*
+.DS_Store
+Thumbs.db
+
+# Local configuration, generated images and task records
+.yiai-image-gen/
+.tmp-test-config/
+yiai-images/
+.yiai-image-gen-jobs/

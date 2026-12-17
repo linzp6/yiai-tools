@@ -1,0 +1,103 @@
+{
+  "schema_version": 1,
+  "fallback_profile": "generic",
+  "model_families": [
+    {
+      "id": "gpt-image",
+      "label": "GPT Image",
+      "match": {
+        "prefixes": ["gpt-image-"]
+      },
+      "profile": "gpt-image"
+    },
+    {
+      "id": "grok",
+      "label": "Grok Imagine",
+      "match": {
+        "prefixes": ["grok-imagine-image"],
+        "equals": ["grok-imagine", "grok-imagine-edit"]
+      },
+      "profile": "grok"
+    },
+    {
+      "id": "seedream",
+      "label": "Seedream",
+      "match": {
+        "prefixes": ["doubao-seedream-", "seedream-"]
+      },
+      "profile": "generic"
+    },
+    {
+      "id": "gemini-image",
+      "label": "Gemini Image",
+      "match": {
+        "gemini_image": true
+      },
+      "profile": "generic"
+    }
+  ],
+  "profiles": {
+    "gpt-image": {
+      "label": "GPT Image",
+      "aspects": ["1:1", "3:2", "2:3", "4:3", "3:4", "16:9", "9:16", "21:9", "2:1", "1:2"],
+      "resolutions": ["1K", "2K", "4K"],
+      "default_aspect": "1:1",
+      "default_resolution": "1K",
+      "size_matrix": {
+        "1K": {
+          "1:1": "1024x1024",
+          "3:2": "1536x1024",
+          "2:3": "1024x1536",
+          "4:3": "1152x864",
+          "3:4": "864x1152",
+          "16:9": "1280x720",
+          "9:16": "720x1280",
+          "21:9": "1344x576",
+          "2:1": "1408x704",
+          "1:2": "704x1408"
+        },
+        "2K": {
+          "1:1": "2048x2048",
+          "3:2": "2400x1600",
+          "2:3": "1600x2400",
+          "4:3": "2048x1536",
+          "3:4": "1536x2048",
+          "16:9": "2560x1440",
+          "9:16": "1440x2560",
+          "21:9": "3024x1296",
+          "2:1": "2880x1440",
+          "1:2": "1440x2880"
+        },
+        "4K": {
+          "1:1": "2880x2880",
+          "3:2": "3504x2336",
+          "2:3": "2336x3504",
+          "4:3": "3264x2448",
+          "3:4": "2448x3264",
+          "16:9": "3840x2160",
+          "9:16": "2160x3840",
+          "21:9": "3840x1648",
+          "2:1": "3840x1920",
+          "1:2": "1920x3840"
+        }
+      },
+      "quality_values": ["auto", "low", "medium", "high", "xhigh", "max"],
+      "background_values": ["auto", "opaque", "transparent"],
+      "output_format_values": ["png", "jpeg", "webp"],
+      "transparent_output_formats": ["png", "webp"]
+    },
+    "grok": {
+      "label": "Grok Imagine",
+      "aspects": ["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "2:1", "1:2", "19.5:9", "9:19.5", "20:9", "9:20"],
+      "resolutions": ["1K", "2K"],
+      "native_fields": {
+        "aspect": "aspect_ratio",
+        "resolution": "resolution"
+      },
+      "max_reference_images": 3
+    },
+    "generic": {
+      "label": "通用"
+    }
+  }
+}

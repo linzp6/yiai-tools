@@ -1,0 +1,89 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs/promises'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { VERSION } from '../plugins/yiai-image-gen/skills/yiai-image-gen/scripts/lib/constants.mjs'
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+
+async function readJson(relativePath) {
+  return JSON.parse(await fs.readFile(path.join(ROOT, relativePath), 'utf8'))
+}
+
+test('package metadata and the bundled runtime report the same version', async () => {
+  const pkg = await readJson('package.json')
+  assert.equal(pkg.name, 'yiai-image-gen')
+  assert.equal(pkg.version, VERSION)
+  assert.equal(pkg.type, 'module')
+  assert.equal(pkg.main, './dsh/index.js')
+  assert.equal(pkg.dsh?.bundle?.patch, './dsh/cordis.patch.yml')
+  assert.equal(pkg.exports?.['./locale/*'], './locale/*')
+  assert.equal(pkg.peerDependenciesMeta?.['@deepseek-ai/dsh-skill-filesystem']?.optional, true)
+  assert.equal(pkg.license, 'LGPL-3.0-or-later')
+})
+
+test('the package publishes both DSH entry files, the shared skill and the icon', async () => {
+  const pkg = await readJson('package.json')
+  for (const required of [
+    'dsh/',
+    'locale/',
+    'plugins/yiai-image-gen/skills/',
+    'plugins/yiai-image-gen/assets/plugin-icon.svg',
+    'README.md',
+    'LICENSE',
+  ]) {
+    assert.ok(pkg.files.includes(required), `files must include ${required}`)
+  }
+  await fs.access(path.join(ROOT, 'dsh/index.js'))
+  await fs.access(path.join(ROOT, 'dsh/cordis.patch.yml'))
+  await fs.access(path.join(ROOT, 'LICENSE'))
+  await fs.access(path.join(ROOT, 'plugins/yiai-image-gen/skills/yiai-image-gen/scripts/generate.mjs'))
+})
+
+test('the DSH bundle patch and plugin entry stay aligned', async () => {
+  const pkg = await readJson('package.json')
+  const patch = await fs.readFile(path.join(ROOT, 'dsh/cordis.patch.yml'), 'utf8')
+  assert.match(patch, /id: yiai-image-gen/)
+  assert.match(patch, /name: yiai-image-gen/)
+  assert.equal(pkg.dsh?.bundle?.patch, './dsh/cordis.patch.yml')
+  const entry = await fs.readFile(path.join(ROOT, 'dsh/index.js'), 'utf8')
+  assert.match(entry, /export const name = 'yiai-image-gen'/)
+  assert.match(entry, /includeDefaultRoots: false/)
+  assert.match(entry, /providerName: 'yiai-image-gen'/)
+  assert.match(entry, /plugins\/yiai-image-gen\/skills/)
+})
+
+test('the icon is a small SVG and metadata is present in both locales', async () => {
+  const pkg = await readJson('package.json')
+  const icon = await fs.stat(path.join(ROOT, pkg.icon))
+  assert.equal(icon.isFile(), true)
+  assert.ok(icon.size > 0 && icon.size <= 256 * 1024, 'icon must be no larger than 256 KiB')
+  const iconBody = await fs.readFile(path.join(ROOT, pkg.icon), 'utf8')
+  assert.match(iconBody, /<svg/)
+
+  for (const locale of ['en', 'zh']) {
+    const data = await readJson(`locale/${locale}.json`)
+    assert.equal(typeof data.meta?.title, 'string')
+    assert.equal(typeof data.meta?.description, 'string')
+    assert.ok(data.meta.title.length > 0)
+    assert.ok(data.meta.description.length > 0)
+  }
+})
+
+test('the shared skill has valid frontmatter and points at the actual script', async () => {
+  const skillPath = path.join(ROOT, 'plugins/yiai-image-gen/skills/yiai-image-gen/SKILL.md')
+  const skill = await fs.readFile(skillPath, 'utf8')
+  assert.match(skill, /^---\r?\n/)
+  assert.match(skill, /\nname:\s*yiai-image-gen\s*\r?\n/)
+  assert.match(skill, /\ndescription:\s*\S/)
+  assert.match(skill, /scripts\/generate\.mjs/)
+  await fs.access(path.join(ROOT, 'plugins/yiai-image-gen/skills/yiai-image-gen/scripts/generate.mjs'))
+})
+
+test('the repository ignores local configuration, generated images and task records', async () => {
+  const ignore = await fs.readFile(path.join(ROOT, '.gitignore'), 'utf8')
+  for (const pattern of ['node_modules/', '.yiai-image-gen/', 'yiai-images/', '.yiai-image-gen-jobs/', '.env']) {
+    assert.ok(ignore.includes(pattern), `.gitignore must include ${pattern}`)
+  }
+})
