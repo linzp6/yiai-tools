@@ -169,6 +169,8 @@ export function videoJobStatusText(record) {
       return '任务已创建，等待查询结果'
     case 'running':
       return '任务仍在运行'
+    case 'query_failed':
+      return '状态查询失败，已停止；任务可能仍在运行，可用 --resume 继续查询'
     case 'succeeded':
       return '视频已生成，尚未下载'
     case 'download_failed':

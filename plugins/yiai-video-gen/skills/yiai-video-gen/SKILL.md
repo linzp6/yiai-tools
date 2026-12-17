@@ -128,7 +128,7 @@ node "<技能目录>/scripts/generate.mjs" \
   node "<技能目录>/scripts/generate.mjs" --job-status "<任务号>"
   ```
 
-- 如果任务是 `accepted`、`running`、`succeeded` 或 `download_failed`，并且有 provider task ID，运行：
+- 如果任务是 `accepted`、`running`、`query_failed`、`succeeded` 或 `download_failed`，并且有 provider task ID，运行：
 
   ```bash
   node "<技能目录>/scripts/generate.mjs" --resume "<任务号>"
@@ -140,11 +140,12 @@ node "<技能目录>/scripts/generate.mjs" \
 - 创建请求返回 `unknown`、`sending` 或网络错误时，检查 `--job-status`。只有状态明确为 `not-sent`（未发出，不会扣费）或 `rejected`（网关明确拒绝）时，才可以在修正问题后手动重新提交。
 - 任务失败（`failed`）或明确被拒绝后不要自动重试；让用户决定。失败详情见 `--job-status <任务号>`。
 - 下载失败时任务仍已完成；用 `--resume` 重新查询并下载，不要重新创建。
-- 任务状态查询和下载是免费操作，重试它们不会产生新的生成费用。
+- 任务状态查询和下载是免费操作。状态查询返回 HTTP 错误、网络错误或无法解析的响应时，CLI 会立即停止并记录 `query_failed`；之后用 `--resume` 重试查询，不会产生新的生成费用。
+- `--job-status` 显示 `query_failed` 时，不要把它当作任务失败，也不要重新创建；先修复网关或网络，再用 `--resume <任务号>` 继续查询。
 
 ## 安全与输出
 
-- 创建请求不会自动重试；轮询和下载可以重复，但都要使用已有任务 ID。
+- 创建请求不会自动重试；轮询只在任务仍为待处理状态时继续，遇到状态查询错误会立即停止；下载可以重试，但都要使用已有任务 ID。
 - 任务记录不保存 API Key、提示词正文、图片 base64 或输出入参的完整 URL；保存的是 provider、模型、请求参数摘要、provider task ID、状态和结果路径。
 - `--get-config` 和 `--set-key` 只显示脱敏后的 Key。不要把 Key 打印给用户或写进命令输出。
 - 出错时按 HTTP 状态处理：401/403 检查 Key、分组权限和模型可见性；400/422 检查模型是否支持对应输入、时长、分辨率、比例；402 检查余额；404 检查模型、路由或任务归属。

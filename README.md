@@ -252,6 +252,7 @@ node "<视频技能目录>/scripts/generate.mjs" --dry-run --prompt "海浪" --m
 - 默认值会写入任务记录；用户明确指定时覆盖默认值。不要把默认值说成用户指定值。
 - `--dry-run` 会打印将要提交的 provider、模型、参数和请求体；本地图片的 base64 会被省略。
 - 视频创建会扣费；状态查询和下载是免费操作。CLI 不会自动重试可能已经发出的创建请求。输出带 `[NO-AUTO-RETRY]` 时，不要自行重新提交。
+- 查询视频状态返回非 2xx（例如 HTTP 502）、网络错误或无法解析的响应时，CLI 会立即停止，把任务记录标记为 `query_failed` 并保留错误信息和 provider task ID；它不会继续轮询，也不会重新提交创建请求。之后用 `--resume <任务号>` 继续查询现成任务。
 - 视频任务记录默认保存在 `~/.yiai-image-gen/video-jobs/`（不可写时回退到当前目录的 `.yiai-video-gen-jobs/`）。记录不保存 API Key、提示词正文或图片 base64，但会保存 provider task ID 和结果链接。
 - 超时或被中断时，先用 `--job-status` 查看任务，再用 `--resume <任务号>` 继续；不要重新运行生成命令。只有明确处于未发出或已被网关拒绝的状态，才可以在修正问题后重新提交。
 - `--submit-only` 适合客户端容易超时的长任务；提交后同样用 `--resume` 完成。当前没有 DSH 视频配置面板，视频默认模型和所有视频参数都用上述 CLI 设置。
@@ -385,7 +386,7 @@ node "<技能目录>/scripts/generate.mjs" --retry-download "<PENDING_JSON>"
 
 ## 项目信息
 
-- 版本：`0.4.0`
+- 版本：`0.4.1`
 - 仓库：[linzp6/yiai-tools](https://github.com/linzp6/yiai-tools)
 - 需要：Node.js 18+
 - 许可证：LGPL-3.0-or-later

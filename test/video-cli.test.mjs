@@ -435,6 +435,78 @@ test('create failure is recorded as unknown and never retried by status or resum
   }
 })
 
+test('status query failure stops immediately, records query_failed and can be resumed', async () => {
+  const context = await createContext('yiai-video-query-failed-')
+  let statusMode = 'fail'
+  let statusCalls = 0
+  const server = await startServer(async (req, res) => {
+    if (req.method === 'POST' && req.url === '/v2/video_generation') {
+      sendJson(res, 200, { task_id: 'mm-query' })
+      return
+    }
+    if (req.method === 'GET' && req.url === '/v2/query/video_generation/mm-query') {
+      statusCalls += 1
+      if (statusMode === 'fail') {
+        sendJson(res, 502, { error: { message: 'Upstream request failed' } })
+        return
+      }
+      sendJson(res, 200, {
+        task: {
+          task_id: 'mm-query',
+          status: 'succeeded',
+          content: { url: `http://${req.headers.host}/media/query.mp4` },
+        },
+      })
+      return
+    }
+    if (req.method === 'GET' && req.url === '/media/query.mp4') {
+      res.writeHead(200, { 'Content-Type': 'video/mp4', 'Content-Length': MP4_BYTES.length })
+      res.end(MP4_BYTES)
+      return
+    }
+    sendJson(res, 404, { error: { message: 'not found' } })
+  })
+  try {
+    await writeSharedConfig(context, { base_url: server.baseUrl, api_key: API_KEY })
+    const failed = await runVideo([
+      '--model', 'minimax-h3',
+      '--prompt', 'status failure',
+      '--poll-interval-seconds', '0.05',
+      '--max-wait-seconds', '5',
+    ], context)
+    assert.equal(failed.code, 1)
+    assert.match(failed.err, /查询视频状态返回 HTTP 502/)
+    assert.match(failed.err, /Upstream request failed/)
+    assert.match(failed.out, /稍后用 --resume/)
+    const jobId = jobIdFrom(failed.out)
+    const recordPath = recordPathFrom(failed.out)
+    const record = await readRecord(recordPath)
+    assert.equal(record.status, 'query_failed')
+    assert.equal(record.provider_task_id, 'mm-query')
+    assert.match(record.error, /HTTP 502/)
+    assert.equal(record.completed_at, null)
+    assert.equal(server.requests.filter((item) => item.method === 'POST').length, 1)
+    assert.equal(statusCalls, 1)
+
+    statusMode = 'ok'
+    const resumed = await runVideo([
+      '--resume', jobId,
+      '--poll-interval-seconds', '0.05',
+      '--max-wait-seconds', '3',
+    ], context)
+    assert.equal(resumed.code, 0, resumed.err)
+    assert.equal(server.requests.filter((item) => item.method === 'POST').length, 1)
+    assert.equal(server.requests.filter((item) => item.url === '/media/query.mp4').length, 1)
+    assert.equal(statusCalls, 2)
+    const done = await readRecord(recordPath)
+    assert.equal(done.status, 'downloaded')
+    assert.equal(done.result.saved_file, savedPathFrom(resumed.out))
+  } finally {
+    await server.close()
+    await removeTempDir(context.dir)
+  }
+})
+
 test('dry-run needs no API key and does not create jobs or touch the network', async () => {
   const context = await createContext('yiai-video-dryrun-')
   const server = await startServer(async (req, res) => {

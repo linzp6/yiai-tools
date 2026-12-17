@@ -233,7 +233,8 @@ function buildHelp() {
     '',
     '安全说明：',
     '  - 创建视频任务会扣费；CLI 不会自动重发可能已发出的创建请求。',
-    '  - 查询与下载是免费操作；中断后用 --resume <任务号> 继续。',
+    '  - 状态查询返回 HTTP 错误、网络错误或无法解析的响应时会立即停止并记录为 query_failed。',
+    '  - 查询与下载是免费操作；中断或查询失败后用 --resume <任务号> 继续，不会重新创建任务。',
     '  - 任务记录不会保存 API Key、提示词正文或图片 base64。',
     '  - 配置文件路径仍沿用生图插件的 ~/.yiai-image-gen（可用 YIAI_IMAGE_CONFIG_DIR 覆盖）。',
   ].join('\n')
@@ -505,7 +506,7 @@ function formatJobRecord(record, { filePath }) {
   lines.push(`创建: ${record.created_at}；更新: ${record.updated_at}`)
   if (
     record.provider_task_id &&
-    ['accepted', 'running', 'succeeded', 'download_failed', 'sending'].includes(record.status)
+    ['accepted', 'running', 'query_failed', 'succeeded', 'download_failed', 'sending'].includes(record.status)
   ) {
     lines.push(`继续查询: --resume ${record.job_id}`)
   }
@@ -635,7 +636,6 @@ async function waitAndDownload(ctx, { jobStore, settings, jobId, pollIntervalMs,
     })
   }
   let lastPrintedStatus = null
-  let warned = false
 
   const timeoutOrAbort = async (message) => {
     await jobStore.update((next) => {
@@ -643,6 +643,18 @@ async function waitAndDownload(ctx, { jobStore, settings, jobId, pollIntervalMs,
     })
     ctx.io.err(`错误: ${message}`)
     ctx.io.out(`任务可能仍在运行。Job: ${jobId}；使用 --resume ${jobId} 继续查询并下载；不要重新提交。`)
+    return 1
+  }
+
+  const queryFailed = async (message) => {
+    const clean = sanitizeMessage(message, settings)
+    await jobStore.update((next) => {
+      next.status = 'query_failed'
+      next.error = clean
+    })
+    ctx.io.err(`错误: ${clean}`)
+    ctx.io.out(`本次查询已停止，任务记录已更新：${jobStore.filePath}`)
+    ctx.io.out(`Job: ${jobId}；Provider task: ${taskId}。稍后用 --resume ${jobId} 继续查询已有任务；不会重新创建任务。`)
     return 1
   }
 
@@ -672,47 +684,13 @@ async function waitAndDownload(ctx, { jobStore, settings, jobId, pollIntervalMs,
       if (ctx.signal?.aborted || error?.code === 'ABORT_ERR') {
         return timeoutOrAbort('视频查询已被本地中断。')
       }
-      const message = sanitizeMessage(error?.message || '查询视频状态失败。', settings)
-      if (!warned) {
-        ctx.io.err(`查询状态暂时失败，将继续重试：${truncate(message, 300)}`)
-        warned = true
-      }
-      const remaining = deadline - Date.now()
-      if (remaining <= 0) {
-        return timeoutOrAbort('等待视频任务超时；最近一次状态查询失败。')
-      }
-      try {
-        await sleep(Math.min(pollIntervalMs, remaining), ctx.signal)
-      } catch {
-        return timeoutOrAbort('视频查询已被本地中断。')
-      }
-      continue
+      return queryFailed(`查询视频状态失败：${error?.message || '网络请求失败。'}`)
     }
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      const message = responseErrorMessage(response, settings)
-      if (response.statusCode === 429 || response.statusCode >= 500) {
-        if (!warned) {
-          ctx.io.err(`查询状态返回 HTTP ${response.statusCode}，将继续重试：${truncate(message, 300)}`)
-          warned = true
-        }
-        const remaining = deadline - Date.now()
-        if (remaining <= 0) {
-          return timeoutOrAbort('等待视频任务超时；最近一次状态查询失败。')
-        }
-        try {
-          await sleep(Math.min(pollIntervalMs, remaining), ctx.signal)
-        } catch {
-          return timeoutOrAbort('视频查询已被本地中断。')
-        }
-        continue
-      }
-      await jobStore.update((next) => {
-        next.error = `查询视频状态返回 HTTP ${response.statusCode}：${message}`
-      })
-      ctx.io.err(`错误: 查询视频状态返回 HTTP ${response.statusCode}：${message}`)
-      ctx.io.out(`任务仍可能继续运行。Job: ${jobId}；使用 --resume ${jobId} 在修复问题后继续查询；不要重新提交。`)
-      return 1
+      return queryFailed(
+        `查询视频状态返回 HTTP ${response.statusCode}：${responseErrorMessage(response, settings)}`,
+      )
     }
 
     let remote
@@ -720,21 +698,7 @@ async function waitAndDownload(ctx, { jobStore, settings, jobId, pollIntervalMs,
       const payload = JSON.parse(response.body.toString('utf8'))
       remote = parseTaskState(providerInfo.id, payload)
     } catch (error) {
-      const message = sanitizeMessage(error?.message || '视频状态响应无法解析。', settings)
-      if (!warned) {
-        ctx.io.err(`任务状态暂时无法解析，将继续查询：${truncate(message, 300)}`)
-        warned = true
-      }
-      const remaining = deadline - Date.now()
-      if (remaining <= 0) {
-        return timeoutOrAbort('等待视频任务超时；最近一次状态响应无法解析。')
-      }
-      try {
-        await sleep(Math.min(pollIntervalMs, remaining), ctx.signal)
-      } catch {
-        return timeoutOrAbort('视频查询已被本地中断。')
-      }
-      continue
+      return queryFailed(`视频状态响应无法解析：${error?.message || '响应格式不符合预期。'}`)
     }
 
     if (remote.state === 'failed') {
@@ -753,7 +717,7 @@ async function waitAndDownload(ctx, { jobStore, settings, jobId, pollIntervalMs,
       await jobStore.update((next) => {
         next.status = 'running'
         next.last_remote_status = remote.remoteStatus
-        if (remote.error) next.error = sanitizeMessage(remote.error, settings)
+        next.error = remote.error ? sanitizeMessage(remote.error, settings) : null
       })
       if (lastPrintedStatus !== remote.remoteStatus) {
         ctx.io.out(`任务状态: ${remote.remoteStatus}（继续查询中）`)

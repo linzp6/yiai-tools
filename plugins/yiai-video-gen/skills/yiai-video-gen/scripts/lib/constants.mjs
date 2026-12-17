@@ -1,5 +1,5 @@
 export const PLUGIN_NAME = 'yiai-video-gen'
-export const VERSION = '0.4.0'
+export const VERSION = '0.4.1'
 
 export const MODEL_LIST_TIMEOUT_MS = 30_000
 export const CREATE_TIMEOUT_MS = 120_000
