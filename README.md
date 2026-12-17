@@ -21,7 +21,7 @@
 
 | 客户端 | 安装方式 |
 | --- | --- |
-| DSH | 在 DSH 的插件设置中打开「添加插件」，填入 `github:mars-Linzp/yiai-image-gen`，安装后新开对话 |
+| DSH | 在 DSH 的插件设置中打开「添加插件」，填入 `github:linzp6/yiai-image-gen`，安装后新开对话 |
 | 其他支持 Agent Skills 的客户端 | 复制 `plugins/yiai-image-gen/skills/yiai-image-gen/` 整个文件夹到客户端的技能目录，新开对话 |
 | 本地开发 | 在 DSH 的「添加插件」中选择本目录（包含 `package.json` 和 `dsh/` 的目录） |
 
@@ -279,6 +279,6 @@ node "<技能目录>/scripts/generate.mjs" --retry-download "<PENDING_JSON>"
 ## 项目信息
 
 - 版本：`0.3.0`
-- 仓库：[mars-Linzp/yiai-image-gen](https://github.com/mars-Linzp/yiai-image-gen)
+- 仓库：[linzp6/yiai-image-gen](https://github.com/linzp6/yiai-image-gen)
 - 需要：Node.js 18+
 - 许可证：LGPL-3.0-or-later
