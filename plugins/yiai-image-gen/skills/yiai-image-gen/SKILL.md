@@ -1,6 +1,6 @@
 ---
 name: yiai-image-gen
-description: Generate or edit images through the user's self-hosted YiAI gateway with its Images API. Use for 文生图、改图、多张参考图、保存生成图片、配置默认模型或生图参数、选择 gpt-image / Gemini 图片 / Nano Banana / Grok Imagine / Seedream 模型、批量出图、检查中断任务或免费重下图片；requires Node.js 18+ and a YiAI gateway URL plus API key configured locally.
+description: Generate or edit images through the user's self-hosted YiAI gateway with its Images API. Use for 文生图、改图、GIF 动图、多张参考图、保存生成图片、配置默认模型或生图参数、选择 gpt-image / Gemini 图片 / Nano Banana / Grok Imagine / Seedream 模型、批量出图、检查中断任务或免费重下图片；requires Node.js 18+ and a YiAI gateway URL plus API key configured locally.
 ---
 
 # YiAI 生图（yiai-image-gen）
@@ -85,7 +85,7 @@ node "<SKILL_DIR>/scripts/generate.mjs" --get-config
 
 内置档位如下；不要给用户承诺超出下文的能力：
 
-- **`gpt-image`**：识别 `gpt-image-*`。支持 `--aspect`（1:1、3:2、2:3、4:3、3:4、16:9、9:16、21:9、2:1、1:2）与 `--resolution`（1K、2K、4K），由 CLI 换算成精确 `size`；支持 `--quality`、`--background`、`--output-format`。`--background transparent` 需要 PNG 或 WebP（未指定输出格式时 CLI 会使用 PNG）。
+- **`gpt-image`**：识别 `gpt-image-*`。支持 `--aspect`（1:1、3:2、2:3、4:3、3:4、16:9、9:16、21:9、2:1、1:2）与 `--resolution`（1K、2K、4K），由 CLI 换算成精确 `size`；支持 `--quality`、`--background`、`--output-format`。输出格式可选 `png`、`jpeg`、`webp`、`gif`；`gif` 需要具体模型支持（例如 `gpt-image-2.6-sunburst`）。`--background transparent` 仍然需要 PNG 或 WebP（未指定输出格式时 CLI 会使用 PNG）。
 - **`grok`**：识别 `grok-imagine`、`grok-imagine-edit`、`grok-imagine-image*`。支持 13 种 `--aspect` 和 1K/2K `--resolution`，CLI 写入 YiAI Grok 接口的 `aspect_ratio`/`resolution`；改图最多 3 张参考图。此档位不接受 `--quality`、`--background`、`--output-format`。
 - **`generic`**：Gemini 图片、Seedream 和未识别模型走通用模式。它不换算 `--aspect`/`--resolution`，只提交显式的 `--size` 等公共字段；CLI 会提示能力未校验，实际是否支持由模型和网关决定。
 - 如果用户的模型是自定义别名，但你确知它对应 GPT Image 或 Grok Imagine，可用 `--profile gpt-image` 或 `--profile grok` 明确指定档位；不要靠猜。
@@ -97,6 +97,7 @@ node "<SKILL_DIR>/scripts/generate.mjs" --get-config
 - 尺寸优先级：`--size <WxH|auto>` 与 `--aspect`/`--resolution` 互斥。使用 `--aspect` 时没给分辨率，GPT 档位按 1K 处理；使用 `--resolution` 时没给比例，GPT 档位按 1:1 处理。完全没给尺寸时不要添加尺寸字段。
 - 改图且用户没有要求新比例时，不要添加 `--aspect`/`--resolution`/`--size`，让上游参考原图形状。
 - `--quality`、`--background`、`--output-format` 只能传公共接口支持的值；不要发明模型私有字段。档位不支持时移除参数，不要改用 `generic` 来绕过能力检查，除非用户明确要原样透传并理解可能被拒。
+- 用户要 GIF 动图时，只有在模型属于 GPT Image 档位且已知支持 GIF（如 `gpt-image-2.6-sunburst`）时添加 `--output-format gif`，并在提示词里描述动作和循环；不要只把“GIF”写进提示词。当前 CLI 未暴露帧数、帧间隔等 GIF 专属参数，使用模型默认值；其他档位或模型不支持时不要自动换模型或换格式重试。
 - `--image <本地路径或公网 URL>` 支持 PNG、JPEG、WebP，单文件不超过 20MB；`--edit` 至少需要一个 `--image`，可以重复多次。不支持 mask 和内联 data URL 作为输入。
 - 用户没有要求修改，只描述生成时，不要加 `--edit`。
 - 付费运行前，参数组合不合法、目录不可写或缺少凭据时 CLI 会直接失败，不会发出请求。遇到预检错误，先修正参数或配置再提交；不要把它当作生图失败。
@@ -108,6 +109,7 @@ node "<SKILL_DIR>/scripts/generate.mjs" --get-config
 node "<SKILL_DIR>/scripts/generate.mjs" --prompt "一只坐在窗边的橘猫" --aspect 16:9 --resolution 2K
 node "<SKILL_DIR>/scripts/generate.mjs" --model gemini-3-pro-image --prompt "把海报文字改成英文" --edit --image "./poster.png"
 node "<SKILL_DIR>/scripts/generate.mjs" --model gpt-image-2 --prompt "透明背景熊猫贴纸" --background transparent --output-format png
+node "<SKILL_DIR>/scripts/generate.mjs" --model gpt-image-2.6-sunburst --prompt "灯笼左右摆动后回到起点，平滑循环" --output-format gif
 node "<SKILL_DIR>/scripts/generate.mjs" --prompt "雨夜霓虹城市海报" --size 1024x1536
 ```
 

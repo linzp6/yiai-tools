@@ -5,8 +5,8 @@
 - **模型**：GPT Image、Gemini 图片 / Nano Banana、Grok Imagine、Seedream
 - **默认模型**：拉取当前 Key 可见的模型列表，再从中选择默认生图模型
 - **DSH 配置面板**：在聊天输入框的工具栏内提供「生图配置」按钮，新建对话也可用；可选择默认模型、比例/分辨率或精确尺寸、质量、背景和输出格式
-- **用法**：文生图、改图、多参考图；本地图片和公网图片链接都可以
-- **参数**：1K / 2K / 4K、比例、质量、透明背景（具体支持情况取决于模型和网关）
+- **用法**：文生图、改图、GIF 动图、多参考图；本地图片和公网图片链接都可以
+- **参数**：1K / 2K / 4K、比例、质量、透明背景、输出格式（模型支持时可输出 GIF；具体支持情况取决于模型和网关）
 - **批量**：一次生成多张，或者一次提交多个提示词
 - **安全**：付费前校验参数；可能已发出的请求绝不自动重发
 - **恢复**：中断后可以查任务状态，图片下载失败可以免费重下
@@ -122,7 +122,7 @@ node "<技能目录>/scripts/generate.mjs" --list-models
 
 | 系列 | 常见模型名 | 插件如何处理 |
 | --- | --- | --- |
-| GPT Image | `gpt-image-2`、`gpt-image-*` | 支持 10 种常见比例和 1K/2K/4K 档位，自动换算成精确像素尺寸；支持质量、背景和输出格式 |
+| GPT Image | `gpt-image-2`、`gpt-image-*` | 支持 10 种常见比例和 1K/2K/4K 档位，自动换算成精确像素尺寸；支持质量、背景和输出格式；模型支持时可输出 GIF 动图，例如 `gpt-image-2.6-sunburst` |
 | Gemini 图片 / Nano Banana | 名称包含 `gemini-` 和 `-image` 的模型，例如 `gemini-3-pro-image` | 使用通用模式；不会自动换算比例，需要时用 `--size` 明确指定 |
 | Grok Imagine | `grok-imagine-image*`、`grok-imagine-edit` | 支持 13 种比例和 1K/2K，使用 Grok 接口的原生参数；改图最多 3 张参考图 |
 | Seedream | `doubao-seedream-*`、`seedream-*` | 使用通用模式；不会自动换算比例，需要时用 `--size` 明确指定 |
@@ -142,7 +142,7 @@ Gemini、Seedream 以及未识别模型走通用模式：插件只提交你明�
 | `--size 1024x1536` | 精确尺寸；不能与 `--aspect` 或 `--resolution` 一起用 |
 | `--quality high` | 质量档位。GPT 档位允许 `auto`/`low`/`medium`/`high`/`xhigh`/`max`，实际是否支持取决于模型；通用模式按原值透传 |
 | `--background transparent` | 背景；GPT Image 使用透明背景时会自动使用 PNG，或按你指定的 PNG/WebP 输出 |
-| `--output-format png` | 输出格式：`png`、`jpeg`、`webp` |
+| `--output-format png` | 输出格式：`png`、`jpeg`、`webp`；GPT Image 档位还可使用 `gif`（需要具体模型支持，如 `gpt-image-2.6-sunburst`） |
 | `--image <路径或 URL>` | 参考图；可以重复多次，用于改图 |
 | `--edit` | 声明改图；必须配合至少一个 `--image` |
 | `--output-dir <目录>` | 指定图片保存位置 |
@@ -224,6 +224,7 @@ NO_PROXY=localhost,127.0.0.1
 - **为什么报错 HTTP 403？** 常见原因是 API Key 所在分组没有开启图片生成；HTTP 404 通常是模型不在分组可见范围，或平台不支持图片接口。
 - **为什么出现 ECONNRESET、ECONNREFUSED 或 ETIMEDOUT？** 先检查网关地址是否可以从当前网络访问。如果环境需要通过代理上网，确认运行 Agent 的环境里设置了 `HTTP_PROXY`、`HTTPS_PROXY` 和 `NO_PROXY`，并参考“网络与代理”。插件支持 HTTP(S) 代理，不支持 SOCKS 代理。
 - **图片默认存到哪里？** 默认是 `~/Pictures/yiai-image-gen`；不可写时改存当前目录的 `yiai-images`。每次保存后都会打印绝对路径。
+- **能生成 GIF 动图吗？** 模型支持时可以。例如 `gpt-image-2.6-sunburst`，使用 `--output-format gif`，并在提示词里描述动作和循环；DSH 配置面板的输出格式中也可以选择 `gif`。当前使用模型默认的帧数和帧间隔，不对外暴露帧数、帧间隔等 GIF 专属参数；其他模型是否支持以模型和网关的实际返回为准。
 - **支持 mask、流式中间图、异步图片任务或 Midjourney 吗？** 当前版本不支持这些能力；它只调用 YiAI 的同步 Images API，并保存最终图片。
 - **可以同时生成很多张吗？** 可以。用 `--count` 重复同一提示词，或用 `--batch-inline` 提交多个提示词；单次调用最多 100 个任务，并发最大 8。每个任务独立计费。
 - **怎么修改默认模型、默认生图参数或网关地址？** 在 DSH 聊天输入框的工具栏内点击「生图配置」可以同时更换默认模型和修改默认生图参数。也可以运行 `--choose-model` 重新选择默认模型；不在模型列表里的自定义别名可用 `--set-model`。网关地址用 `--set-base-url`；查看当前默认模型、默认参数和网关地址用 `--get-config`。
@@ -254,6 +255,7 @@ node "<技能目录>/scripts/generate.mjs" --self-test
 
 # 文生图
 node "<技能目录>/scripts/generate.mjs" --prompt "一只坐在窗边的橘猫" --aspect 16:9 --resolution 2K
+node "<技能目录>/scripts/generate.mjs" --model gpt-image-2.6-sunburst --prompt "灯笼左右摆动后回到起点，平滑循环" --output-format gif
 
 # 改图和多参考图
 node "<技能目录>/scripts/generate.mjs" --edit --image "./cat.png" --prompt "改成水彩画风格"
@@ -278,7 +280,7 @@ node "<技能目录>/scripts/generate.mjs" --retry-download "<PENDING_JSON>"
 
 ## 项目信息
 
-- 版本：`0.3.1`
+- 版本：`0.3.2`
 - 仓库：[linzp6/yiai-image-gen](https://github.com/linzp6/yiai-image-gen)
 - 需要：Node.js 18+
 - 许可证：LGPL-3.0-or-later

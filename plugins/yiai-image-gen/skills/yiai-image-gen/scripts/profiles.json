@@ -83,7 +83,7 @@
       },
       "quality_values": ["auto", "low", "medium", "high", "xhigh", "max"],
       "background_values": ["auto", "opaque", "transparent"],
-      "output_format_values": ["png", "jpeg", "webp"],
+      "output_format_values": ["png", "jpeg", "webp", "gif"],
       "transparent_output_formats": ["png", "webp"]
     },
     "grok": {

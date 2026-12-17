@@ -48,6 +48,7 @@ test('generation defaults normalize into profile-specific stored fields', () => 
     },
   })
   assert.deepEqual(normalizeProfileDefaults('gpt-image', { aspect: '9:16' }), { aspect: '9:16' })
+  assert.deepEqual(normalizeProfileDefaults('gpt-image', { output_format: 'GIF' }), { output_format: 'gif' })
   assert.deepEqual(normalizeProfileDefaults('grok', { resolution: '2k' }), { resolution: '2K' })
 })
 

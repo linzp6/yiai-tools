@@ -52,6 +52,26 @@ test('GPT Image validates option values and transparent background rules', async
   await assert.rejects(createPlan({ prompt: 'x', background: 'blue' }, DEFAULTS), /只支持/)
 })
 
+test('GPT Image passes through GIF output for models that support it', async () => {
+  const plan = await createPlan({
+    model: 'gpt-image-2.6-sunburst',
+    prompt: 'a looping lantern',
+    outputFormat: 'GIF',
+  }, DEFAULTS)
+  assert.equal(plan.profileId, 'gpt-image')
+  assert.equal(plan.fields.output_format, 'gif')
+
+  await assert.rejects(
+    createPlan({
+      model: 'gpt-image-2.6-sunburst',
+      prompt: 'x',
+      background: 'transparent',
+      outputFormat: 'gif',
+    }, DEFAULTS),
+    /透明背景/,
+  )
+})
+
 test('--size cannot be combined with --aspect or --resolution', async () => {
   await assert.rejects(
     createPlan({ prompt: 'x', size: '1024x1024', aspect: '1:1' }, DEFAULTS),

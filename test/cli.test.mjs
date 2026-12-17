@@ -230,6 +230,20 @@ test('dry-run works without credentials and never touches the network', async ()
   await assert.rejects(fs.access(path.join(root, 'missing-config')))
 })
 
+test('GIF output is accepted for a GPT Image model', async () => {
+  const root = await makeTempDir()
+  const env = cleanEnv({ YIAI_IMAGE_CONFIG_DIR: path.join(root, 'missing-config') })
+  const result = await run(env, root, [
+    '--model', 'gpt-image-2.6-sunburst',
+    '--prompt', 'a looping lantern',
+    '--output-format', 'gif',
+    '--dry-run',
+  ])
+  assert.equal(result.code, 0, result.err)
+  assert.match(result.out, /Profile: gpt-image/)
+  assert.match(result.out, /"output_format": "gif"/)
+})
+
 test('missing credentials and invalid parameters fail before any paid request', async () => {
   const root = await makeTempDir()
   const mock = await startServer((req, res) => sendJson(res, 200, {}))

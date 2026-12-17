@@ -76,6 +76,9 @@ test('writeImageFile writes original bytes and never overwrites an existing imag
     const second = await writeImageFile(root, 'result', PNG_BYTES)
     assert.equal(path.basename(second.path), 'result-2.png')
     assert.notEqual(first.path, second.path)
+    const gif = await writeImageFile(root, 'anim', Buffer.from('GIF89a'))
+    assert.equal(path.basename(gif.path), 'anim.gif')
+    assert.equal(gif.mime, 'image/gif')
     await assert.rejects(writeImageFile(root, 'bad', Buffer.from('not an image')), /不是可识别的图片/)
   } finally {
     await removeTempDir(root)

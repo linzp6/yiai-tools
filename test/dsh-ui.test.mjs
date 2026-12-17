@@ -97,6 +97,7 @@ test('DSH image config state reports model candidates and never exposes credenti
     assert.equal(state.models[2].profileId, 'grok')
     assert.equal(state.profiles['gpt-image'].supportsAspect, true)
     assert.equal(state.profiles['gpt-image'].supportsQuality, true)
+    assert.equal(state.profiles['gpt-image'].outputFormatValues.includes('gif'), true)
     assert.equal(state.profiles.grok.supportsAspect, true)
     assert.equal(state.profiles.grok.supportsQuality, false)
     assert.equal(state.profiles.generic.supportsAspect, false)
