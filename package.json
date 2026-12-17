@@ -1,6 +1,6 @@
 {
   "name": "yiai-image-gen",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "通过自托管的 YiAI 网关，在 Agent 客户端中生成和修改图片。",
   "icon": "plugins/yiai-image-gen/assets/plugin-icon.svg",
   "type": "module",
@@ -24,7 +24,7 @@
     }
   },
   "scripts": {
-    "test": "node --test test/cli.test.mjs test/config.test.mjs test/http.test.mjs test/images.test.mjs test/plan.test.mjs test/profiles.test.mjs test/jobs.test.mjs dsh/package.test.mjs",
+    "test": "node --test test/cli.test.mjs test/config.test.mjs test/http.test.mjs test/images.test.mjs test/plan.test.mjs test/profiles.test.mjs test/jobs.test.mjs test/proxy.test.mjs dsh/package.test.mjs",
     "check": "node --check dsh/index.js && node --check plugins/yiai-image-gen/skills/yiai-image-gen/scripts/generate.mjs && npm test"
   },
   "peerDependencies": {

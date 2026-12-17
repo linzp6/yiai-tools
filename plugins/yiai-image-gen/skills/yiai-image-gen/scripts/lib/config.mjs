@@ -158,6 +158,7 @@ export function resolveSettings({ env = process.env, cwd = process.cwd(), homeDi
     apiKey,
     apiKeySource: envKey ? 'environment' : config.api_key ? 'config' : 'none',
     defaultModel,
+    defaultModelSource: config.default_model ? 'config' : 'default',
     configDir: configDirectory({ env, cwd, homeDir }),
     configPath: configPath({ env, cwd, homeDir }),
   }

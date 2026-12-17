@@ -34,6 +34,7 @@ export async function runPaidPlan(plan, {
   concurrency = 1,
   signal,
   io,
+  env = process.env,
   downloadRetryDelaysMs = DOWNLOAD_RETRY_DELAYS_MS,
 } = {}) {
   if (!base || !apiKey) {
@@ -135,6 +136,7 @@ export async function runPaidPlan(plan, {
         body: prepared.body,
         timeoutMs,
         signal,
+        env,
       })
     } catch (error) {
       const mayHaveBeenSent = Boolean(error?.mayHaveBeenSent)
@@ -302,6 +304,7 @@ export async function runPaidPlan(plan, {
         const downloaded = await downloadImageWithRetries(entry.url, {
           signal,
           retryDelaysMs: downloadRetryDelaysMs,
+          env,
         })
         const saved = await writeImageFile(outputDir, basename, downloaded.buffer)
         savedFiles.push(saved.path)

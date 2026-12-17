@@ -78,6 +78,11 @@ test('environment values override stored configuration', () => {
   assert.equal(settings.apiKeySource, 'environment')
   assert.equal(settings.apiKey, 'sk-environment')
   assert.equal(settings.defaultModel, 'grok-imagine-image')
+  assert.equal(settings.defaultModelSource, 'config')
+
+  const fallback = resolveSettings({ env: cleanEnv(), config: {} })
+  assert.equal(fallback.defaultModel, 'gpt-image-2')
+  assert.equal(fallback.defaultModelSource, 'default')
 })
 
 test('unknown fields in the config file are rejected', async () => {

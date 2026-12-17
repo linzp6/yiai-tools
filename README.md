@@ -3,11 +3,13 @@
 **一个插件，调用你自己的 YiAI 网关生图。** 在 DSH 和其他能读取 `SKILL.md` 的 Agent 客户端里直接说「画一张……」「把这张图改成……」，插件会按照模型档位组装参数，调用 YiAI 的图片接口，并把图片保存到本地。
 
 - **模型**：GPT Image、Gemini 图片 / Nano Banana、Grok Imagine、Seedream
+- **默认模型**：拉取当前 Key 可见的模型列表，再从中选择默认生图模型
 - **用法**：文生图、改图、多参考图；本地图片和公网图片链接都可以
 - **参数**：1K / 2K / 4K、比例、质量、透明背景（具体支持情况取决于模型和网关）
 - **批量**：一次生成多张，或者一次提交多个提示词
 - **安全**：付费前校验参数；可能已发出的请求绝不自动重发
 - **恢复**：中断后可以查任务状态，图片下载失败可以免费重下
+- **网络**：自动使用 `HTTP_PROXY` / `HTTPS_PROXY` / `NO_PROXY` 环境变量
 - **安装**：DSH 有一个插件包；其他客户端复制技能文件夹即可
 
 需要 Node.js 18 或更高版本，以及一个可以访问的 YiAI 网关。
@@ -39,7 +41,7 @@
 
 > 我的 YiAI 网关是 https://yiai.example.com，Key 是 sk-xxxx。帮我画一张 16:9 的雨夜城市海报。
 
-如果还没配置，Agent 会主动向你索要素。它会把地址和 Key 保存在本机，不需要你手动运行命令。Key 只保存到：
+如果还没配置，Agent 会主动向你索要。它会把地址和 Key 保存在本机，不需要你手动运行命令。Key 只保存到：
 
 ```text
 ~/.yiai-image-gen/config.json
@@ -53,7 +55,6 @@
 node "<技能目录>/scripts/generate.mjs" --set-base-url "https://yiai.example.com"
 node "<技能目录>/scripts/generate.mjs" --set-key "<YOUR_YIAI_API_KEY>"
 node "<技能目录>/scripts/generate.mjs" --get-config
-node "<技能目录>/scripts/generate.mjs" --list-models
 ```
 
 `<技能目录>` 是包含 `SKILL.md` 的目录。也可以不保存 Key，改用环境变量：
@@ -65,7 +66,29 @@ YIAI_IMAGE_API_KEY=sk-...
 
 环境变量优先于配置文件。使用 HTTP 地址也能连接自托管网关，但 API Key 会明文传输，CLI 会提示你优先使用 HTTPS。
 
-### 3. 直接说需求
+### 3. 选择默认生图模型
+
+配置好网关地址和 API Key 后，先拉取当前 Key 可见的图片模型，再选择一个默认模型。直接对 Agent 说：
+
+> 帮我看看这个网关有哪些生图模型，我想选一个作为默认模型。
+
+Agent 会运行 `--choose-model` 展示当前可见的图片模型，等你选定后再保存。也可以自己运行：
+
+```powershell
+# 拉取模型列表，查看可选的图片模型编号和当前默认模型
+node "<技能目录>/scripts/generate.mjs" --choose-model
+
+# 把选中的编号或模型 ID 保存为默认模型
+node "<技能目录>/scripts/generate.mjs" --choose-model "gpt-image-2"
+```
+
+- `--choose-model` 不带参数时只显示模型列表；带编号或模型 ID 时会重新拉取列表并保存所选模型。
+- 建议使用列表里显示的精确模型 ID，而不是编号，避免模型列表顺序变化。
+- 如果列表为空，通常是 Key 所在分组没有开启图片生成，或者分组里没有可用图片模型；请检查分组、模型白名单和上游配置。
+- 列表请求失败或连接异常时，先按“网络与代理”检查；插件不会用内置默认值代替用户选择。
+- 之后想换默认模型，再运行 `--choose-model` 即可。只有要手动设置一个不在列表中的自定义模型别名时，才使用 `--set-model "<模型ID>"`。
+
+### 4. 直接说需求
 
 不需要记参数。新开对话后直接描述即可，例如：
 
@@ -81,7 +104,7 @@ Agent 会调用插件完成请求，最后把实际使用的模型、参数和�
 
 ## 选哪个模型
 
-没指定模型时使用配置里的默认模型；没有配置时默认 `gpt-image-2`。点名模型时按原模型名提交，不会自动换成别的模型。
+没指定模型时使用已经选好的默认模型；首次使用建议先按“快速开始”的第 3 步拉取模型列表并选择。点名模型时按原模型名提交，不会自动换成别的模型。
 
 可以先让 Agent 运行一次免费的模型列表查询：
 
@@ -154,6 +177,23 @@ Gemini、Seedream 以及未识别模型走通用模式：插件只提交你明�
 - 批量请求收到 401、402、403 或 404 时，插件会停止提交剩余任务；这些状态通常影响同一个 Key 的全部请求。先修正 Key、余额、分组权限或模型可用性，再重新发起。
 - 只有用户明确要求重试时才提交新的付费请求。命令行自身不会自动提交重复请求。
 
+## 网络与代理
+
+如果你的网络需要通过代理访问 YiAI，请在**启动 Agent 的环境**里设置标准的 HTTP 代理环境变量。插件会自动读取它们，并用于模型列表查询、生图请求和结果图片下载：
+
+```text
+HTTPS_PROXY=http://127.0.0.1:10809
+HTTP_PROXY=http://127.0.0.1:10809
+NO_PROXY=localhost,127.0.0.1
+```
+
+- HTTPS 网关使用 `HTTPS_PROXY`，HTTP 网关使用 `HTTP_PROXY`（也支持对应的小写变量名）。
+- `NO_PROXY` 支持域名、子域名、后缀、端口和 IP 网段；命中的地址不经过代理。
+- 支持 HTTP / HTTPS 代理，不支持 SOCKS 代理。
+- 代理需要认证时，可以把用户名和密码放在代理 URL 中，例如 `http://user:pass@127.0.0.1:10809`。不要把代理凭据写进项目文件或发给 Agent。
+- 访问 HTTPS 网关时，插件先通过代理建立 CONNECT 隧道，再做 TLS；API Key 不会作为代理认证信息发送给代理。
+- 如果出现 `ECONNRESET`、`ECONNREFUSED`、`ETIMEDOUT` 等连接错误，先确认这些变量是在运行 Agent 的环境里设置的，并确认网关地址能从当前网络访问。可以运行 `--list-models` 测试连接；连接错误排查清楚前不要反复提交请求。
+
 ## 长任务与中断
 
 图片通常需要几十秒到数分钟，4K、高质量或排队时可能更久。单个请求默认最长等待 600 秒。
@@ -166,16 +206,19 @@ Gemini、Seedream 以及未识别模型走通用模式：插件只提交你明�
 ## 常见问题
 
 - **装好插件后 Agent 没有使用它？** 新开一个对话，让客户端重新加载技能；确认安装的是 `yiai-image-gen`，而不是只复制了其中一部分文件。
+- **为什么要选择默认模型？** 插件可以拉取当前网关的模型列表；选一个默认模型后，以后不用每次在请求里写模型名，也避免拿一个当前网关没有的模型去生成。直接对 Agent 说“帮我选默认模型”，或运行 `--choose-model`。
+- **怎么选择默认模型？** 运行 `--choose-model` 查看编号和模型 ID，再运行 `--choose-model "<编号或模型ID>"` 保存；也可以直接让 Agent 拉取列表让你选。
 - **提示缺少 YiAI 网关地址或 API Key？** 把网关根地址和 Key 发给 Agent，它会让插件保存；手动配置的命令见上文。
 - **模型列表里没有我要的模型？** `/v1/models` 只反映当前 Key 的可见性。检查 Key 分组是否允许该模型、分组模型白名单、上游账号是否配置了该模型。
 - **点名模型后请求被拒绝？** 说明该 Key 的分组或上游可能不支持这个模型；插件不会自动换模型。查看返回的 HTTP 状态和消息后再处理。
 - **生成成功了，但报错说图片没保存？** 如果是结果链接下载失败，按提示用 `--retry-download` 处理；链接过期后重下可能失败，只能由用户明确决定是否重新生成。
 - **为什么命令提示“不要重试”？** 请求可能已经被网关受理，重发可能产生第二次费用。先查看任务状态并让用户决定。
 - **为什么报错 HTTP 403？** 常见原因是 API Key 所在分组没有开启图片生成；HTTP 404 通常是模型不在分组可见范围，或平台不支持图片接口。
+- **为什么出现 ECONNRESET、ECONNREFUSED 或 ETIMEDOUT？** 先检查网关地址是否可以从当前网络访问。如果环境需要通过代理上网，确认运行 Agent 的环境里设置了 `HTTP_PROXY`、`HTTPS_PROXY` 和 `NO_PROXY`，并参考“网络与代理”。插件支持 HTTP(S) 代理，不支持 SOCKS 代理。
 - **图片默认存到哪里？** 默认是 `~/Pictures/yiai-image-gen`；不可写时改存当前目录的 `yiai-images`。每次保存后都会打印绝对路径。
 - **支持 mask、流式中间图、异步图片任务或 Midjourney 吗？** 当前版本不支持这些能力；它只调用 YiAI 的同步 Images API，并保存最终图片。
 - **可以同时生成很多张吗？** 可以。用 `--count` 重复同一提示词，或用 `--batch-inline` 提交多个提示词；单次调用最多 100 个任务，并发最大 8。每个任务独立计费。
-- **怎么修改默认模型或网关地址？** 用 `--set-model`、`--set-base-url`；查看当前配置用 `--get-config`。
+- **怎么修改默认模型或网关地址？** 默认模型用 `--choose-model` 重新选择；不在模型列表里的自定义别名可用 `--set-model`。网关地址用 `--set-base-url`；查看当前配置用 `--get-config`。
 
 ## 命令行用法（高级）
 
@@ -187,9 +230,15 @@ node "<技能目录>/scripts/generate.mjs" --version
 # 配置
 node "<技能目录>/scripts/generate.mjs" --set-base-url "https://yiai.example.com"
 node "<技能目录>/scripts/generate.mjs" --set-key "<YOUR_YIAI_API_KEY>"
-node "<技能目录>/scripts/generate.mjs" --set-model "gpt-image-2"
 node "<技能目录>/scripts/generate.mjs" --get-config
 node "<技能目录>/scripts/generate.mjs" --config-path
+
+# 拉取模型列表并选择默认模型
+node "<技能目录>/scripts/generate.mjs" --choose-model
+node "<技能目录>/scripts/generate.mjs" --choose-model "gpt-image-2"
+
+# 手动指定不在模型列表里的自定义别名
+node "<技能目录>/scripts/generate.mjs" --set-model "my-image-alias"
 
 # 查询
 node "<技能目录>/scripts/generate.mjs" --list-models
@@ -217,11 +266,11 @@ node "<技能目录>/scripts/generate.mjs" --retry-download "<PENDING_JSON>"
 
 - **DSH**：在插件设置中移除旧版，再按上面的方式添加新版；安装后新开对话。
 - **其他客户端**：用新版技能文件夹覆盖旧的 `yiai-image-gen` 文件夹，然后新开对话。
-- 当前不支持插件自动更新。升级后可用 `--version` 和 `--self-test` 确认版本。
+- 当前不支持插件自动更新。升级会保留已保存的网关地址和 API Key；升级后可用 `--version` 确认版本，并用 `--choose-model` 确认或重新选择默认模型。
 
 ## 项目信息
 
-- 版本：`0.1.0`
+- 版本：`0.2.0`
 - 仓库：[mars-Linzp/yiai-image-gen](https://github.com/mars-Linzp/yiai-image-gen)
 - 需要：Node.js 18+
 - 许可证：LGPL-3.0-or-later

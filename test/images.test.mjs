@@ -98,6 +98,7 @@ test('downloads use no Authorization header and follow same-protocol redirects s
   try {
     const result = await downloadImageWithRetries(`${mock.baseUrl}/redirect`, {
       retryDelaysMs: [0, 0],
+      env: {},
     })
     assert.equal(result.mime, 'image/png')
     assert.equal(result.buffer.equals(PNG_BYTES), true)
@@ -119,7 +120,7 @@ test('download retries transient failures and stops after the configured attempt
     sendPng(res)
   })
   try {
-    const result = await downloadImageWithRetries(`${mock.baseUrl}/image.png`, { retryDelaysMs: [0, 0] })
+    const result = await downloadImageWithRetries(`${mock.baseUrl}/image.png`, { retryDelaysMs: [0, 0], env: {} })
     assert.equal(result.mime, 'image/png')
     assert.equal(mock.requests.length, 3)
   } finally {
@@ -132,7 +133,7 @@ test('download retries transient failures and stops after the configured attempt
   })
   try {
     await assert.rejects(
-      downloadImageWithRetries(`${alwaysFails.baseUrl}/missing.png`, { retryDelaysMs: [0, 0] }),
+      downloadImageWithRetries(`${alwaysFails.baseUrl}/missing.png`, { retryDelaysMs: [0, 0], env: {} }),
       /HTTP 404/,
     )
     assert.equal(alwaysFails.requests.length, 1, 'a 404 is not retried')
@@ -149,13 +150,13 @@ test('non-image or empty download responses fail and are not saved', async () =>
   })
   try {
     await assert.rejects(
-      downloadImageWithRetries(`${mock.baseUrl}/not-image`, { retryDelaysMs: [0, 0] }),
+      downloadImageWithRetries(`${mock.baseUrl}/not-image`, { retryDelaysMs: [0, 0], env: {} }),
       /不是可识别的图片/,
     )
     assert.equal(mock.requests.length, 1)
     mode = 'empty'
     await assert.rejects(
-      downloadImageWithRetries(`${mock.baseUrl}/empty`, { retryDelaysMs: [0, 0] }),
+      downloadImageWithRetries(`${mock.baseUrl}/empty`, { retryDelaysMs: [0, 0], env: {} }),
       /内容为空/,
     )
   } finally {

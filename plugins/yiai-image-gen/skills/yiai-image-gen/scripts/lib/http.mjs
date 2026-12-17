@@ -1,6 +1,11 @@
 import http from 'node:http'
 import https from 'node:https'
 import { MAX_API_RESPONSE_BYTES, VERSION } from './constants.mjs'
+import {
+  HttpsOverProxyAgent,
+  ProxyConfigError,
+  selectProxy,
+} from './proxy.mjs'
 import { truncate } from './util.mjs'
 
 export class HttpError extends Error {
@@ -17,6 +22,17 @@ export function userAgent() {
   return `yiai-image-gen/${VERSION}`
 }
 
+function headerPresent(headers, name) {
+  const lower = name.toLowerCase()
+  return Object.keys(headers).some((key) => key.toLowerCase() === lower)
+}
+
+function targetAddress(parsed) {
+  const hostname = parsed.hostname.replace(/^\[/, '').replace(/\]$/, '')
+  const port = parsed.port ? Number(parsed.port) : parsed.protocol === 'https:' ? 443 : 80
+  return { hostname, port }
+}
+
 export function requestBuffer(url, options = {}) {
   const {
     method = 'GET',
@@ -25,6 +41,8 @@ export function requestBuffer(url, options = {}) {
     timeoutMs = 600_000,
     maxResponseBytes = MAX_API_RESPONSE_BYTES,
     signal,
+    env = process.env,
+    tlsOptions,
   } = options
 
   return new Promise((resolve, reject) => {
@@ -44,27 +62,78 @@ export function requestBuffer(url, options = {}) {
       return
     }
 
+    let proxy = null
+    try {
+      proxy = selectProxy(parsed, env)
+    } catch (error) {
+      if (error instanceof ProxyConfigError) {
+        reject(new HttpError(error.message, { code: error.code || 'proxy_config', mayHaveBeenSent: false }))
+        return
+      }
+      throw error
+    }
+
     const requestHeaders = { ...headers }
-    if (!Object.keys(requestHeaders).some((name) => name.toLowerCase() === 'user-agent')) {
+    if (!headerPresent(requestHeaders, 'user-agent')) {
       requestHeaders['User-Agent'] = userAgent()
     }
     let payload
     if (body !== null && body !== undefined) {
       payload = Buffer.isBuffer(body) ? body : Buffer.from(body)
-      if (!Object.keys(requestHeaders).some((name) => name.toLowerCase() === 'content-length')) {
+      if (!headerPresent(requestHeaders, 'content-length')) {
         requestHeaders['Content-Length'] = String(payload.length)
       }
     }
 
-    const transport = parsed.protocol === 'https:' ? https : http
-    let req
-    try {
-      req = transport.request(parsed, {
+    let transport = parsed.protocol === 'https:' ? https : http
+    let requestTarget = parsed
+    let requestOptions = { method, headers: requestHeaders, agent: false }
+    let tunneledHttps = false
+    let tunnelController = null
+    let usesHttpProxy = false
+
+    if (proxy && parsed.protocol === 'http:') {
+      usesHttpProxy = true
+      transport = proxy.protocol === 'https:' ? https : http
+      requestTarget = null
+      const proxyHeaders = { ...requestHeaders }
+      if (!headerPresent(proxyHeaders, 'host')) proxyHeaders.Host = parsed.host
+      if (proxy.authHeader && !headerPresent(proxyHeaders, 'proxy-authorization')) {
+        proxyHeaders['Proxy-Authorization'] = proxy.authHeader
+      }
+      requestOptions = {
+        host: proxy.hostname,
+        port: proxy.port,
+        method,
+        headers: proxyHeaders,
+        path: `${parsed.origin}${parsed.pathname}${parsed.search}`,
+        agent: false,
+      }
+    } else if (proxy && parsed.protocol === 'https:') {
+      tunnelController = new AbortController()
+      tunneledHttps = true
+      transport = https
+      requestTarget = parsed
+      requestOptions = {
         method,
         headers: requestHeaders,
-        agent: false,
-      })
+        agent: new HttpsOverProxyAgent({
+          target: targetAddress(parsed),
+          proxy,
+          timeoutMs,
+          tlsOptions,
+          signal: tunnelController.signal,
+        }),
+      }
+    }
+
+    let req
+    try {
+      req = requestTarget
+        ? transport.request(requestTarget, requestOptions)
+        : transport.request(requestOptions)
     } catch (error) {
+      tunnelController?.abort()
       reject(new HttpError(`无法创建 HTTP 请求：${error.message}`, { code: error.code, cause: error }))
       return
     }
@@ -86,6 +155,7 @@ export function requestBuffer(url, options = {}) {
       if (settled) return
       settled = true
       cleanup()
+      tunnelController?.abort()
       if (error instanceof HttpError) {
         reject(error)
       } else {
@@ -121,7 +191,11 @@ export function requestBuffer(url, options = {}) {
     }, timeoutMs)
 
     req.on('socket', (socket) => {
-      const eventName = parsed.protocol === 'https:' ? 'secureConnect' : 'connect'
+      if (tunneledHttps) {
+        connected = true
+        return
+      }
+      const eventName = transport === https ? 'secureConnect' : 'connect'
       if (socket.connecting) {
         socket.once(eventName, () => {
           connected = true
@@ -134,6 +208,15 @@ export function requestBuffer(url, options = {}) {
     req.on('error', (error) => finishReject(error))
 
     req.on('response', (res) => {
+      if (usesHttpProxy && res.statusCode === 407) {
+        finishReject(new HttpError(`代理要求认证（HTTP 407）。请检查 HTTP_PROXY / HTTPS_PROXY 中的代理凭据。`, {
+          code: 'proxy_auth_required',
+          mayHaveBeenSent: true,
+        }))
+        res.resume()
+        req.destroy()
+        return
+      }
       response = res
       const chunks = []
       let total = 0

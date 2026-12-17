@@ -251,7 +251,7 @@ export class DownloadError extends Error {
   }
 }
 
-async function fetchImageOnce(startUrl, { signal, timeoutMs, maxBytes }) {
+async function fetchImageOnce(startUrl, { signal, timeoutMs, maxBytes, env }) {
   let current = validateDownloadUrl(startUrl)
   for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
     let response
@@ -262,6 +262,7 @@ async function fetchImageOnce(startUrl, { signal, timeoutMs, maxBytes }) {
         timeoutMs,
         maxResponseBytes: maxBytes,
         signal,
+        env,
       })
     } catch (error) {
       if (error instanceof HttpError) {
@@ -341,6 +342,7 @@ export async function downloadImageWithRetries(url, {
   timeoutMs = DOWNLOAD_TIMEOUT_MS,
   maxBytes = MAX_DOWNLOAD_BYTES,
   retryDelaysMs = DOWNLOAD_RETRY_DELAYS_MS,
+  env = process.env,
 } = {}) {
   let lastError
   for (let attempt = 0; attempt <= retryDelaysMs.length; attempt += 1) {
@@ -348,7 +350,7 @@ export async function downloadImageWithRetries(url, {
       throw new DownloadError('图片下载已中断。', { code: 'ABORT_ERR', retryable: false })
     }
     try {
-      return await fetchImageOnce(url, { signal, timeoutMs, maxBytes })
+      return await fetchImageOnce(url, { signal, timeoutMs, maxBytes, env })
     } catch (error) {
       lastError = error
       if (!(error instanceof DownloadError) || !error.retryable || attempt === retryDelaysMs.length) {

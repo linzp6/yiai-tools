@@ -18,6 +18,7 @@ test('requestBuffer sends method, headers and body and returns the response', as
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer test-key' },
       body: Buffer.from('{"hello":"world"}'),
       timeoutMs: 2000,
+      env: {},
     })
     assert.equal(response.statusCode, 200)
     const parsed = JSON.parse(response.body.toString('utf8'))
@@ -42,6 +43,7 @@ test('HTTP 4xx and 5xx are returned to the caller for classification', async () 
     const unauthorized = await requestBuffer(`${mock.baseUrl}/v1/images/generations`, {
       method: 'POST',
       timeoutMs: 2000,
+      env: {},
     })
     assert.equal(unauthorized.statusCode, 401)
     assert.match(extractErrorMessage(unauthorized.body, 401), /bad key/)
@@ -57,7 +59,7 @@ test('connection refused happens before the request is sent', async () => {
   const url = `${mock.baseUrl}/never`
   await mock.close()
   await assert.rejects(
-    requestBuffer(url, { method: 'POST', timeoutMs: 2000 }),
+    requestBuffer(url, { method: 'POST', timeoutMs: 2000, env: {} }),
     (error) => error instanceof HttpError &&
       error.mayHaveBeenSent === false &&
       ['ECONNREFUSED', 'ECONNRESET', 'EADDRNOTAVAIL'].includes(error.code),
@@ -76,6 +78,7 @@ test('a timeout after connecting is marked as possibly sent', async () => {
       requestBuffer(`${mock.baseUrl}/v1/images/generations`, {
         method: 'POST',
         timeoutMs: 150,
+        env: {},
       }),
       (error) => error instanceof HttpError && error.code === 'ETIMEDOUT' && error.mayHaveBeenSent === true,
     )
@@ -99,6 +102,7 @@ test('aborting after connecting is marked as possibly sent', async () => {
       method: 'POST',
       timeoutMs: 5000,
       signal: controller.signal,
+      env: {},
     })
     await requestSeen
     controller.abort()
@@ -119,7 +123,7 @@ test('an oversized response is rejected after the request was sent', async () =>
   })
   try {
     await assert.rejects(
-      requestBuffer(`${mock.baseUrl}/large`, { maxResponseBytes: 50, timeoutMs: 2000 }),
+      requestBuffer(`${mock.baseUrl}/large`, { maxResponseBytes: 50, timeoutMs: 2000, env: {} }),
       (error) => error.code === 'response_too_large' && error.mayHaveBeenSent === true,
     )
   } finally {
@@ -133,7 +137,7 @@ test('requestBuffer does not follow redirects automatically', async () => {
     res.end()
   })
   try {
-    const response = await requestBuffer(`${mock.baseUrl}/redirect`, { timeoutMs: 2000 })
+    const response = await requestBuffer(`${mock.baseUrl}/redirect`, { timeoutMs: 2000, env: {} })
     assert.equal(response.statusCode, 307)
     assert.equal(mock.requests.length, 1)
   } finally {

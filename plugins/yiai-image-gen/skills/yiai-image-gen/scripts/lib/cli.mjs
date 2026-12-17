@@ -37,6 +37,7 @@ import {
 import {
   availableProfileIds,
   imageModelCandidates,
+  resolveProfile,
   validateProfilesData,
 } from './profiles.mjs'
 import { runPaidPlan } from './runner.mjs'
@@ -58,6 +59,7 @@ const OPTION_SPECS = {
   '--set-base-url': { type: 'value', key: 'setBaseUrl' },
   '--set-key': { type: 'value', key: 'setKey' },
   '--set-model': { type: 'value', key: 'setModel' },
+  '--choose-model': { type: 'optionalValue', key: 'chooseModel' },
   '--list-models': { type: 'flag', key: 'listModels' },
   '--job-status': { type: 'optionalValue', key: 'jobStatus' },
   '--retry-download': { type: 'value', key: 'retryDownload' },
@@ -87,6 +89,7 @@ const ACTION_KEYS = [
   'setBaseUrl',
   'setKey',
   'setModel',
+  'chooseModel',
   'listModels',
   'jobStatus',
   'retryDownload',
@@ -212,7 +215,8 @@ function buildHelp() {
     '配置：',
     '  --set-base-url <url>       保存 YiAI 网关根地址（不要带 /v1/images 等路径）',
     '  --set-key <key>            保存 YiAI API Key',
-    '  --set-model <id>           设置保存的默认模型（默认 gpt-image-2）',
+    '  --set-model <id>           直接设置默认模型（不校验模型列表）',
+    '  --choose-model [编号|ID]   拉取模型列表并选择默认图片模型；不带值时只显示列表',
     '  --get-config               显示配置（Key 只显示脱敏结果）',
     '  --config-path              显示配置文件路径',
     '',
@@ -333,7 +337,7 @@ async function handleGetConfig(ctx) {
   ctx.io.out(`Config: ${settings.configPath}`)
   ctx.io.out(`YiAI base URL: ${settings.base?.baseUrl || '（未配置）'}（来源：${describeSource(settings.baseSource)}）`)
   ctx.io.out(`API Key: ${settings.apiKey ? maskSecret(settings.apiKey) : '（未配置）'}（来源：${describeSource(settings.apiKeySource)}）`)
-  ctx.io.out(`Default model: ${settings.defaultModel}`)
+  ctx.io.out(`Default model: ${settings.defaultModel}（${settings.defaultModelSource === 'config' ? '已由用户选择' : '默认值，尚未选择'}）`)
   ctx.io.out(`Config file exists: ${loaded.exists ? 'yes' : 'no'}`)
   warnInsecure(settings.base, ctx.io.err)
   return 0
@@ -360,6 +364,55 @@ async function handleSetModel(ctx, raw) {
   return 0
 }
 
+async function handleChooseModel(ctx, rawSelection) {
+  const settings = await loadSettings(ctx)
+  missingCredentials(settings)
+  warnInsecure(settings.base, ctx.io.err)
+  const models = await fetchVisibleModels(settings, ctx)
+  const candidates = imageModelCandidates(models)
+  ctx.io.out(`YiAI: ${settings.base.baseUrl}`)
+  const selection = rawSelection === null || rawSelection === undefined ? null : String(rawSelection).trim()
+  if (candidates.length === 0) {
+    ctx.io.err('没有从 /v1/models 返回已知的图片模型，无法选择默认模型。')
+    ctx.io.err('请检查 API Key 分组是否开启图片生成、模型白名单和上游配置；如需手动指定未识别别名，可使用 --set-model <模型ID>。')
+    return 1
+  }
+
+  if (!selection) {
+    ctx.io.out(`可选的图片模型（共 ${candidates.length} 个）：`)
+    candidates.forEach((candidate, index) => {
+      const current = candidate.id === settings.defaultModel ? '  ← 当前默认' : ''
+      ctx.io.out(`${index + 1}. ${candidate.id}  [${candidate.family.label} → ${candidate.family.profile}]${current}`)
+    })
+    if (settings.defaultModelSource !== 'config') {
+      ctx.io.out('当前默认模型来自内置默认值，用户尚未显式选择。')
+    }
+    if (!candidates.some((candidate) => candidate.id === settings.defaultModel)) {
+      ctx.io.out(`注意: 当前默认模型 ${settings.defaultModel} 不在本次模型列表中。`)
+    }
+    ctx.io.out('请让用户选择编号或模型 ID，然后用 --choose-model <编号或模型ID> 保存为默认模型。')
+    return 0
+  }
+
+  let chosen = candidates.find((candidate) => candidate.id === selection)
+  if (!chosen && /^\d+$/.test(selection)) {
+    const index = Number(selection) - 1
+    if (index >= 0 && index < candidates.length) chosen = candidates[index]
+  }
+  if (!chosen) {
+    throw new CliError(
+      `模型 "${selection}" 不在当前可选的图片模型列表中。可用模型：${candidates.map((candidate) => candidate.id).join('、')}`,
+      { code: 'model_not_in_list' },
+    )
+  }
+  await setDefaultModel(ctx, chosen.id)
+  const profile = resolveProfile(chosen.id)
+  ctx.io.out(`已保存默认生图模型：${chosen.id}（${profile.label} 档位）`)
+  ctx.io.out(`配置路径：${configPath(ctx)}`)
+  ctx.io.out('之后未指定 --model 的请求会使用这个默认模型。')
+  return 0
+}
+
 async function fetchVisibleModels(settings, ctx) {
   missingCredentials(settings)
   let response
@@ -372,6 +425,7 @@ async function fetchVisibleModels(settings, ctx) {
       },
       timeoutMs: MODEL_LIST_TIMEOUT_MS,
       signal: ctx.signal,
+      env: ctx.env,
     })
   } catch (error) {
     throw new CliError(`请求 /v1/models 失败：${truncate(error.message, 400)}`, {
@@ -476,6 +530,7 @@ async function handleRetryDownload(ctx, filePath) {
     downloaded = await downloadImageWithRetries(pending.url, {
       signal: ctx.signal,
       retryDelaysMs: ctx.downloadRetryDelaysMs,
+      env: ctx.env,
     })
   } catch (error) {
     ctx.io.err(`下载失败（未发起任何新的生图请求）：${truncate(error.message, 400)}`)
@@ -639,6 +694,7 @@ async function handleGenerate(ctx, parsed) {
     concurrency,
     signal: ctx.signal,
     io: ctx.io,
+    env: ctx.env,
     downloadRetryDelaysMs: ctx.downloadRetryDelaysMs ?? undefined,
   })
   if (ctx.signal?.aborted && result.exitCode !== 0) return 130
@@ -677,6 +733,7 @@ export async function runCli(argv, options = {}) {
       if (action === 'setBaseUrl') return await handleSetBaseUrl(ctx, parsed.setBaseUrl)
       if (action === 'setKey') return await handleSetKey(ctx, parsed.setKey)
       if (action === 'setModel') return await handleSetModel(ctx, parsed.setModel)
+      if (action === 'chooseModel') return await handleChooseModel(ctx, parsed.chooseModel)
       if (action === 'listModels') return await handleListModels(ctx)
       if (action === 'jobStatus') return await handleJobStatus(ctx, parsed.jobStatus)
       if (action === 'retryDownload') return await handleRetryDownload(ctx, parsed.retryDownload)

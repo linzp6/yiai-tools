@@ -77,6 +77,79 @@ test('list-models filters text models and authenticates only with the configured
   }
 })
 
+test('choose-model fetches the image list and saves the selected default model', async () => {
+  const root = await makeTempDir()
+  const mock = await startServer((req, res) => {
+    sendJson(res, 200, {
+      data: [
+        { id: 'gpt-image-2' },
+        { id: 'gemini-3-pro-image' },
+        { id: 'grok-imagine-image' },
+        { id: 'gpt-5.6-luna' },
+      ],
+    })
+  })
+  try {
+    const stateDir = path.join(root, 'state')
+    const env = envFor(mock.baseUrl, stateDir)
+    const list = await run(env, root, ['--choose-model'])
+    assert.equal(list.code, 0, list.err)
+    assert.match(list.out, /1\. gpt-image-2/)
+    assert.match(list.out, /2\. gemini-3-pro-image/)
+    assert.equal(list.out.includes('gpt-5.6-luna'), false)
+    assert.match(list.out, /当前默认模型来自内置默认值/)
+    assert.match(list.out, /--choose-model <编号或模型ID>/)
+    await assert.rejects(fs.access(path.join(stateDir, 'config.json')))
+
+    const selected = await run(env, root, ['--choose-model', '2'])
+    assert.equal(selected.code, 0, selected.err)
+    assert.match(selected.out, /已保存默认生图模型：gemini-3-pro-image/)
+    const stored = JSON.parse(await fs.readFile(path.join(stateDir, 'config.json'), 'utf8'))
+    assert.equal(stored.default_model, 'gemini-3-pro-image')
+
+    const shown = await run(env, root, ['--get-config'])
+    assert.equal(shown.code, 0, shown.err)
+    assert.match(shown.out, /Default model: gemini-3-pro-image（已由用户选择）/)
+
+    const byId = await run(env, root, ['--choose-model', 'grok-imagine-image'])
+    assert.equal(byId.code, 0, byId.err)
+    assert.match(byId.out, /已保存默认生图模型：grok-imagine-image/)
+    const storedById = JSON.parse(await fs.readFile(path.join(stateDir, 'config.json'), 'utf8'))
+    assert.equal(storedById.default_model, 'grok-imagine-image')
+
+    const invalid = await run(env, root, ['--choose-model', 'not-a-model'])
+    assert.equal(invalid.code, 1)
+    assert.match(invalid.err, /不在当前可选/)
+    const unchanged = JSON.parse(await fs.readFile(path.join(stateDir, 'config.json'), 'utf8'))
+    assert.equal(unchanged.default_model, 'grok-imagine-image')
+    assert.equal(mock.requests.length, 4)
+    for (const request of mock.requests) {
+      assert.equal(request.url, '/v1/models')
+      assert.equal(request.headers.authorization, `Bearer ${API_KEY}`)
+    }
+  } finally {
+    await mock.close()
+    await removeTempDir(root)
+  }
+})
+
+test('choose-model reports when the gateway lists no known image models', async () => {
+  const root = await makeTempDir()
+  const mock = await startServer((req, res) => {
+    sendJson(res, 200, { data: [{ id: 'gpt-5.6-luna' }, { id: 'deepseek-chat' }] })
+  })
+  try {
+    const stateDir = path.join(root, 'state')
+    const result = await run(envFor(mock.baseUrl, stateDir), root, ['--choose-model'])
+    assert.equal(result.code, 1)
+    assert.match(result.err, /没有从 \/v1\/models 返回已知的图片模型/)
+    await assert.rejects(fs.access(path.join(stateDir, 'config.json')))
+  } finally {
+    await mock.close()
+    await removeTempDir(root)
+  }
+})
+
 test('generation saves a b64 image and keeps prompts and keys out of task records', async () => {
   const root = await makeTempDir()
   const mock = await startServer((req, res) => {
