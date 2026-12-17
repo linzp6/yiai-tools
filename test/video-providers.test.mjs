@@ -48,7 +48,7 @@ test('video model detection covers the three providers and ignores text or edit 
   assert.deepEqual(candidates.map((item) => item.provider), ['seedance', 'minimax', 'happyhorse'])
 })
 
-test('Seedance request uses content, defaults and optional aspect', () => {
+test('Seedance request uses content, official defaults and optional aspect', () => {
   const model = 'doubao-seedance-2-0-260128'
   const plan = buildProviderRequest({
     provider: resolveProvider(model),
@@ -69,7 +69,13 @@ test('Seedance request uses content, defaults and optional aspect', () => {
     role: 'first_frame',
   })
   assert.equal(plan.body.content.length, 4)
-  assert.equal(plan.body.ratio, undefined)
+  assert.equal(plan.body.ratio, 'adaptive')
+  assert.equal(plan.effective.aspect, 'adaptive')
+  assert.deepEqual(plan.sources, {
+    duration: 'default',
+    resolution: 'default',
+    aspect: 'default',
+  })
 
   const explicit = buildProviderRequest({
     provider: resolveProvider(model),
@@ -82,6 +88,9 @@ test('Seedance request uses content, defaults and optional aspect', () => {
   assert.equal(explicit.body.duration, 6)
   assert.equal(explicit.body.resolution, '1080p')
   assert.equal(explicit.body.ratio, '16:9')
+  assert.equal(explicit.sources.duration, 'flag')
+  assert.equal(explicit.sources.resolution, 'flag')
+  assert.equal(explicit.sources.aspect, 'flag')
 
   const imageOnly = buildProviderRequest({
     provider: resolveProvider(model),
@@ -100,10 +109,13 @@ test('MiniMax request requires text and applies H3 or Hailuo defaults', () => {
     model: h3,
     prompt: 'animate',
     media: [FIRST],
+    duration: 5,
+    resolution: '2K',
   })
   assert.equal(plan.path, 'v2/video_generation')
   assert.equal(plan.body.duration, 5)
   assert.equal(plan.body.resolution, '2K')
+  assert.equal(plan.body.ratio, 'adaptive')
   assert.equal(plan.body.content[0].text, 'animate')
   assert.deepEqual(plan.body.content[1], {
     type: 'image_url',
@@ -131,6 +143,166 @@ test('MiniMax request requires text and applies H3 or Hailuo defaults', () => {
       media: [FIRST],
     }),
     /MiniMax 视频需要 --prompt/,
+  )
+})
+
+test('MiniMax H3 enforces text ratio, media mixing and frame rules', () => {
+  function plan(model, extra = {}) {
+    const required = /h3[-_.]?(?:max|lite|highspeed)/.test(model)
+      ? { duration: 5, resolution: '768P' }
+      : { duration: 5, resolution: '2K' }
+    return buildProviderRequest({
+      provider: resolveProvider(model),
+      model,
+      prompt: 'ocean',
+      ...required,
+      ...extra,
+    })
+  }
+
+  assert.throws(
+    () => buildProviderRequest({
+      provider: resolveProvider('minimax-h3'),
+      model: 'minimax-h3',
+      prompt: 'ocean',
+    }),
+    /需要显式指定时长/,
+  )
+  assert.throws(
+    () => buildProviderRequest({
+      provider: resolveProvider('minimax-h3'),
+      model: 'minimax-h3',
+      prompt: 'ocean',
+      duration: 5,
+    }),
+    /需要显式指定分辨率/,
+  )
+  assert.throws(() => plan('minimax-h3', { prompt: 'x'.repeat(7001), aspect: '16:9' }), /最长 7000 个字符/)
+  assert.throws(() => plan('minimax-h3'), /纯文本（t2va）必须显式指定具体宽高比/)
+  assert.throws(() => plan('minimax-h3', { aspect: 'adaptive' }), /纯文本（t2va）必须显式指定具体宽高比/)
+  const concrete = plan('minimax-h3', { aspect: '16:9' })
+  assert.equal(concrete.body.ratio, '16:9')
+  assert.equal(concrete.sources.aspect, 'flag')
+  const fromConfig = plan('minimax-h3', { modelDefaults: { aspect: '9:16' } })
+  assert.equal(fromConfig.body.ratio, '9:16')
+  assert.equal(fromConfig.sources.aspect, 'config')
+
+  const imageToVideo = plan('minimax-h3', { media: [FIRST], aspect: '16:9' })
+  assert.equal(imageToVideo.body.ratio, 'adaptive')
+  assert.equal(imageToVideo.sources.aspect, 'rule')
+  const referenceToVideo = plan('minimax-h3', { media: [REF] })
+  assert.equal(referenceToVideo.body.ratio, 'adaptive')
+  assert.equal(referenceToVideo.sources.aspect, 'rule')
+  const referenceWithAspect = plan('minimax-h3', { media: [REF], aspect: '9:16' })
+  assert.equal(referenceWithAspect.body.ratio, '9:16')
+
+  assert.throws(
+    () => plan('minimax-h3', { media: [FIRST, REF], aspect: '16:9' }),
+    /不能混用参考图/,
+  )
+  const firstAndLast = plan('minimax-h3-max', { media: [FIRST, LAST], aspect: '16:9' })
+  assert.equal(firstAndLast.body.ratio, 'adaptive')
+  assert.throws(
+    () => plan('minimax-h3-max', { media: [LAST], aspect: '16:9' }),
+    /必须同时提供首帧/,
+  )
+  assert.throws(
+    () => plan('minimax-h3-lite', { media: [REF] }),
+    /H3 Lite 参考生视频（r2va）不支持 adaptive/,
+  )
+  const liteReference = plan('minimax-h3-lite', { media: [REF], aspect: '16:9' })
+  assert.equal(liteReference.body.ratio, '16:9')
+  assert.equal(liteReference.body.resolution, '768P')
+  const maxPlan = plan('minimax-h3-max', { aspect: '16:9' })
+  assert.equal(maxPlan.body.resolution, '768P')
+  assert.equal(maxPlan.body.duration, 5)
+})
+
+test('Seedance applies model-specific official option ranges', () => {
+  const mini = 'doubao-seedance-2-0-mini-260615'
+  const miniPlan = buildProviderRequest({
+    provider: resolveProvider(mini),
+    model: mini,
+    prompt: 'ocean',
+  })
+  assert.equal(miniPlan.body.duration, 5)
+  assert.equal(miniPlan.body.resolution, '720p')
+  assert.equal(miniPlan.body.ratio, 'adaptive')
+  assert.throws(
+    () => buildProviderRequest({
+      provider: resolveProvider(mini),
+      model: mini,
+      prompt: 'ocean',
+      resolution: '1080p',
+    }),
+    /分辨率可选值/,
+  )
+  const autoDuration = buildProviderRequest({
+    provider: resolveProvider(mini),
+    model: mini,
+    prompt: 'ocean',
+    duration: '-1',
+  })
+  assert.equal(autoDuration.body.duration, -1)
+  assert.equal(autoDuration.sources.duration, 'flag')
+  assert.throws(
+    () => buildProviderRequest({
+      provider: resolveProvider(mini),
+      model: mini,
+      prompt: 'ocean',
+      duration: 16,
+    }),
+    /时长必须在 4 到 15 秒/,
+  )
+
+  const standard = 'doubao-seedance-2-0-260128'
+  const standardPlan = buildProviderRequest({
+    provider: resolveProvider(standard),
+    model: standard,
+    prompt: 'ocean',
+    duration: 15,
+    resolution: '4K',
+    aspect: '16:9',
+  })
+  assert.equal(standardPlan.body.resolution, '4k')
+  assert.equal(standardPlan.sources.resolution, 'flag')
+  assert.throws(
+    () => buildProviderRequest({
+      provider: resolveProvider(standard),
+      model: standard,
+      prompt: 'ocean',
+      aspect: '2:1',
+    }),
+    /宽高比可选值/,
+  )
+
+  const v25 = 'doubao-seedance-2-5-260628'
+  const v25Plan = buildProviderRequest({
+    provider: resolveProvider(v25),
+    model: v25,
+    prompt: 'ocean',
+    duration: 30,
+    resolution: '4k',
+  })
+  assert.equal(v25Plan.body.duration, 30)
+  assert.throws(
+    () => buildProviderRequest({
+      provider: resolveProvider(v25),
+      model: v25,
+      prompt: 'ocean',
+      duration: 31,
+    }),
+    /时长必须在 4 到 30 秒/,
+  )
+  const flash = 'doubao-seedance-2-5-flash-260628'
+  assert.throws(
+    () => buildProviderRequest({
+      provider: resolveProvider(flash),
+      model: flash,
+      prompt: 'ocean',
+      resolution: '1080p',
+    }),
+    /分辨率可选值/,
   )
 })
 

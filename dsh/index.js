@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import * as skillFilesystem from '@deepseek-ai/dsh-skill-filesystem'
 import { registerImageConfigRoute } from './image-config-api.mjs'
+import { registerVideoConfigRoute } from './video-config-api.mjs'
 
 export const name = 'yiai-tools'
 
@@ -25,5 +26,6 @@ export function apply(ctx) {
   ctx.plugin(skillFilesystem, skillSourceConfig())
   ctx.inject(['webServer', 'connection'], (uiCtx) => {
     registerImageConfigRoute(uiCtx)
+    registerVideoConfigRoute(uiCtx)
   })
 }

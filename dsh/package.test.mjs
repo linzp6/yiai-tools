@@ -51,6 +51,7 @@ test('the package publishes both DSH entry files, both skills and the icon', asy
   await fs.access(path.join(ROOT, 'dsh/index.js'))
   await fs.access(path.join(ROOT, 'dsh/client.js'))
   await fs.access(path.join(ROOT, 'dsh/image-config-api.mjs'))
+  await fs.access(path.join(ROOT, 'dsh/video-config-api.mjs'))
   await fs.access(path.join(ROOT, 'dsh/cordis.patch.yml'))
   await fs.access(path.join(ROOT, 'LICENSE'))
   await fs.access(path.join(ROOT, 'plugins/yiai-image-gen/skills/yiai-image-gen/scripts/generate.mjs'))
@@ -70,31 +71,41 @@ test('the DSH bundle patch and plugin entry stay aligned', async () => {
   assert.match(entry, /plugins\/yiai-image-gen\/skills/)
   assert.match(entry, /plugins\/yiai-video-gen\/skills/)
   assert.match(entry, /registerImageConfigRoute/)
+  assert.match(entry, /registerVideoConfigRoute/)
   assert.match(entry, /ctx\.inject\(\['webServer', 'connection'\]/)
 })
 
 test('the DSH client and host share the settings route and slots', async () => {
   const client = await fs.readFile(path.join(ROOT, 'dsh/client.js'), 'utf8')
   const api = await fs.readFile(path.join(ROOT, 'dsh/image-config-api.mjs'), 'utf8')
+  const videoApi = await fs.readFile(path.join(ROOT, 'dsh/video-config-api.mjs'), 'utf8')
   assert.match(client, /window\.__ModuleLoader__\.load\(\{/)
   assert.match(client, /id: 'yiai-tools'/)
   assert.match(client, /CONFIG_ROUTE = 'yiai-tools\/config'/)
+  assert.match(client, /VIDEO_CONFIG_ROUTE = 'yiai-tools\/video-config'/)
   assert.match(client, /'conversation\.input\.left'/)
   assert.doesNotMatch(client, /conversation\.composer\.dock/)
   assert.match(client, /'shell\.overlay'/)
+  assert.match(client, /id: 'yiai-tools-video-settings'/)
+  assert.match(client, /id: 'yiai-tools-video-settings-dialog'/)
+  assert.match(client, /function VideoSettingsTrigger\(/)
+  assert.match(client, /function VideoSettingsDialog\(/)
   assert.match(api, /IMAGE_CONFIG_PATH = '\/yiai-tools\/config'/)
+  assert.match(videoApi, /VIDEO_CONFIG_PATH = '\/yiai-tools\/video-config'/)
 })
 
 test('the DSH client locale dictionaries stay balanced', async () => {
   const client = await fs.readFile(path.join(ROOT, 'dsh/client.js'), 'utf8')
   const [zhPart, enPart] = client.split('const en = {', 2)
-  const keysOf = (part) => new Set(
-    [...part.matchAll(/'imageConfig\.([^']+)':/g)].map((match) => match[1]),
+  const keysOf = (part, prefix) => new Set(
+    [...part.matchAll(new RegExp(`'${prefix}\\.([^']+)':`, 'g'))].map((match) => match[1]),
   )
-  const zhKeys = keysOf(zhPart)
-  const enKeys = keysOf(enPart)
-  assert.ok(zhKeys.size > 20)
-  assert.deepEqual([...zhKeys].sort(), [...enKeys].sort())
+  for (const prefix of ['imageConfig', 'videoConfig']) {
+    const zhKeys = keysOf(zhPart, prefix)
+    const enKeys = keysOf(enPart, prefix)
+    assert.ok(zhKeys.size > (prefix === 'imageConfig' ? 20 : 40))
+    assert.deepEqual([...zhKeys].sort(), [...enKeys].sort())
+  }
 })
 
 test('the DSH client stays free of host client imports and literal colors', async () => {

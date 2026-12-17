@@ -4,11 +4,12 @@
 
 - **图片模型**：GPT Image、Gemini 图片 / Nano Banana、Grok Imagine、Seedream
 - **图片默认模型**：拉取当前 Key 可见的模型列表，再从中选择默认生图模型
-- **DSH 配置面板**：在聊天输入框的工具栏内提供「生图配置」按钮，新建对话也可用；可选择默认模型和生图参数。当前面板只配置图片，视频设置使用 CLI
+- **DSH 配置面板**：在聊天输入框的工具栏内提供「生图配置」和「视频配置」按钮，新建对话也可用；可选择默认模型并保存默认参数。视频配置可按模型保存时长、分辨率、宽高比，只保存配置、不生成也不扣费
 - **图片用法**：文生图、改图、GIF 动图、多参考图；本地图片和公网图片链接都可以
 - **视频模型**：Seedance、MiniMax、HappyHorse；支持文生视频、首帧 / 尾帧 / 参考图图生视频
 - **视频流程**：异步创建、自动轮询、下载并保存；中断后可用任务号恢复查询，不会重新创建
-- **共享配置**：两个技能共用网关地址和 API Key；视频默认模型单独保存
+- **视频参数校验**：创建前按模型检查必填参数和官方取值；MiniMax H3 纯文本比例必填且不能为 `adaptive`，DSH 视频配置或命令行可保存/传入模型默认值
+- **共享配置**：两个技能共用网关地址和 API Key；视频默认模型和默认生成参数单独保存
 - **参数 / 批量**：图片支持 1K / 2K / 4K、比例、质量、透明背景、GIF，以及批量生成
 - **安全**：付费前校验参数；可能已发出的创建请求绝不自动重发
 - **网络**：自动使用 `HTTP_PROXY` / `HTTPS_PROXY` / `NO_PROXY` 环境变量
@@ -76,7 +77,7 @@ YIAI_IMAGE_API_KEY=sk-...
 
 配置好网关地址和 API Key 后，先拉取当前 Key 可见的图片模型，再选择一个默认模型。
 
-在 DSH 中，聊天输入框的工具栏内还有「生图配置」按钮，新建对话时也能看到。这个按钮会打开配置弹窗，从当前 `/v1/models` 中列出图片模型；你可以在里面选择默认模型，并设置比例/分辨率或精确尺寸、质量、背景和输出格式。点击保存后，默认值会在跨会话的新生成中生效；之后每次生成时明确指定的参数仍然优先，改图不会自动套用。参数默认值按模型档位保存：GPT Image、Grok Imagine 和通用模式各有自己的默认值。如果使用列表之外的自定义模型别名，仍可像以前一样用 `--set-model` 设为默认；需要手动指定档位时，由 Agent 在请求里使用 `--profile`。当前面板只配置图片；视频默认模型使用视频技能的 CLI 选择，见下文。
+在 DSH 中，聊天输入框的工具栏内还有「生图配置」按钮，新建对话时也能看到。这个按钮会打开配置弹窗，从当前 `/v1/models` 中列出图片模型；你可以在里面选择默认模型，并设置比例/分辨率或精确尺寸、质量、背景和输出格式。点击保存后，默认值会在跨会话的新生成中生效；之后每次生成时明确指定的参数仍然优先，改图不会自动套用。参数默认值按模型档位保存：GPT Image、Grok Imagine 和通用模式各有自己的默认值。如果使用列表之外的自定义模型别名，仍可像以前一样用 `--set-model` 设为默认；需要手动指定档位时，由 Agent 在请求里使用 `--profile`。旁边的「视频配置」按钮是独立的视频面板，不影响这里的图片默认值；用法见下文视频章节。
 
 也可以用下面的命令行方式选择默认模型。直接对 Agent 说：
 
@@ -171,7 +172,7 @@ Gemini、Seedream 以及未识别模型走通用模式：插件只提交你明�
 
 ## 视频生成（yiai-video-gen）
 
-视频技能位于 `plugins/yiai-video-gen/skills/yiai-video-gen/`，安装方式见上文。它和生图技能共用网关地址和 API Key，但视频默认模型单独选择，避免把图片默认模型误用到视频。当前没有 DSH 视频配置面板；视频设置使用本技能 CLI。
+视频技能位于 `plugins/yiai-video-gen/skills/yiai-video-gen/`，安装方式见上文。它和生图技能共用网关地址和 API Key，但视频默认模型和默认生成参数单独保存在 `~/.yiai-image-gen/video-config.json`，避免把图片默认模型误用到视频。新版 DSH 聊天输入框工具栏同时有「生图配置」和「视频配置」；视频配置只保存默认值，不会生成视频或扣费。其他智能体没有 DSH 面板，必须按下方参数表向用户说明并确认后再生成。
 
 支持三个 provider（模型名由网关配置，下面是当前常见命名）：
 
@@ -185,10 +186,72 @@ Gemini、Seedream 以及未识别模型走通用模式：插件只提交你明�
 - 当前只支持提示词和图片输入；不支持参考视频、参考音频或 HappyHorse `video-edit` 模型。`happyhorse-*-video-edit` 不会出现在视频模型候选列表中。
 - 自定义模型别名可以用 `--provider seedance|minimax|happyhorse` 明确协议。
 - 视频技能同样支持 `--set-base-url`、`--set-key` 和 `--get-config`，它们读写同一个共享配置。
+- 官方参数文档：[MiniMax 接口概览 · 视频模型](https://platform.minimax.cn/docs/api-reference/api-overview#%E8%A7%86%E9%A2%91%E6%A8%A1%E5%9E%8B)、[MiniMax 创建视频生成任务 V2](https://platform.minimax.cn/docs/api-reference/video-generation-v2-create)、[MiniMax 视频生成指南](https://platform.minimax.cn/docs/guides/video-generation)、[Seedance 创建视频生成任务](https://ark.volcengine.com/region:cn-beijing/docs/create-video-generation-task-api)。
+
+### 视频模型必填参数与官方取值
+
+生成视频会扣费。选择模型后，先确认对应模型的必填项和取值，再运行生成命令。
+
+**DSH 智能体**：如果用户已在聊天输入框工具栏的「视频配置」中为当前模型保存默认值，且本次没有要求改参数，可以直接使用这些默认值，但要如实报告生效参数。模型缺少必填默认值时，让用户在「视频配置」保存，或明确提供参数；不要擅自补值。
+
+**其他智能体**：没有 DSH 视频配置面板。必须在对话里列出模型、必填参数、可选值、插件默认值（如有）和官方文档链接，得到用户明确确认后，才能用显式参数运行生成命令。
+
+#### MiniMax H3 系列
+
+官方当前列出 `MiniMax-H3`、`MiniMax-H3-Highspeed`、`MiniMax-H3-Lite`、`MiniMax-H3-Max` 四个模型，共用 content 协议，但参数上限不同：
+
+| 模型 | 输出分辨率 | 时长（整数秒） | 额外约束 |
+| --- | --- | --- | --- |
+| `MiniMax-H3` | 768P / 2K | 4–15 | 纯文本比例必填且不能为 `adaptive` |
+| `MiniMax-H3-Highspeed` | 480P / 768P | 4–15 | 同上 |
+| `MiniMax-H3-Lite` | 480P / 768P | 4–15 | 同上；参考生视频不支持 `adaptive` |
+| `MiniMax-H3-Max` | 480P / 768P | 5–15 | 同上；使用尾帧时必须同时提供首帧 |
+
+- 必填：`model`、非空文本 `content`、`duration`、`resolution`；纯文本（t2va）还必须传具体 `ratio`。提示词最长 7000 字符。
+- MiniMax H3 系列的时长、分辨率、纯文本比例**没有插件内置默认值**：必须在命令行传入，或使用 DSH「视频配置」为当前模型保存默认值；否则 CLI 会在发起付费请求前报错。
+- 纯文本（t2va）可用比例：`16:9`、`4:3`、`1:1`、`3:4`、`9:16`、`21:9`，不能使用 `adaptive`。
+- 图生视频（首帧/尾帧，i2va）的比例固定为 `adaptive`，传入具体比例不会生效；参考图生视频（r2va）可不传比例，但 H3-Lite 必须指定具体比例。
+- 不能混用参考图（`--reference-image`）与首帧/尾帧（`--first-frame` / `--last-frame`）。首帧、尾帧各最多一张，参考图最多 9 张。
+- 当前 CLI 未暴露 `generate_audio`（官方默认 `true`），保持上游默认。
+- 旧版 `MiniMax-Hailuo-*` 仍兼容：插件默认 6 秒 / 768P，时长可选 6 或 10 秒，分辨率 768P / 1080P；旧模型能力以网关和上游为准。
+
+#### Seedance
+
+- 必填：`model` 和 `content`（`--prompt` 或至少一张输入图片）。插件默认 `duration=5`、`resolution=720p`、`ratio=adaptive`。
+- 比例可选 `16:9`、`4:3`、`1:1`、`3:4`、`9:16`、`21:9`、`adaptive`，Seedance 2.x 默认 `adaptive`。
+- 时长：Seedance 2.5 系列支持 4–30 秒或 `-1`（自动）；Seedance 2.0 系列支持 4–15 秒或 `-1`（自动）。官方文档说明 2.5 默认时长为 `-1`，本插件未配置时默认 5 秒，可在 DSH 视频配置中改。
+- 分辨率：
+
+  | 模型系列 | 可用分辨率 |
+  | --- | --- |
+  | Seedance 2.5（标准） | 480p / 720p / 1080p / 4k |
+  | Seedance 2.5-flash | 480p / 720p |
+  | Seedance 2.0（标准） | 480p / 720p / 1080p / 4k |
+  | Seedance 2.0-fast / mini | 480p / 720p |
+  | Seedance 1.0 及旧版别名 | 插件按 480p / 720p / 1080p 处理，实际以网关为准 |
+
+- 当前 CLI 未暴露 `generate_audio`、`watermark`、`return_last_frame` 等可选字段，它们保持上游默认；不要自行伪装成已支持的 CLI 参数。
+
+#### HappyHorse
+
+- 必填：`model` 和 `input`（`--prompt` 或相应输入图片）；插件默认 5 秒 / 720P。
+- `t2v` 只接受文字；`i2v` 需要且只能有一张首帧；`r2v` 需要参考图且不能混入首帧；不支持尾帧和 `video-edit`。
+- 具体的时长、分辨率可用范围随模型和上游变化；DSH 视频配置允许按模型保存默认值，实际支持以上游为准。
+
+### 在 DSH 中配置视频默认项
+
+在 DSH 聊天输入框工具栏点击「视频配置」打开弹窗：
+
+- 从当前 `/v1/models` 列出可见的视频模型；选择默认视频模型，并设置该模型的默认时长、分辨率和宽高比。
+- MiniMax H3 系列的时长、分辨率、宽高比标为必填；未填写会阻止保存。面板中预填的只是建议值，只有点击保存后才会写入 `video-config.json`。
+- 保存时同时把所选模型设为默认视频模型；默认参数按精确模型分别保存，切换模型不会丢失其他模型的默认值。
+- 面板只读模型列表和 `video-config.json`，不会生成视频、不会扣费；生成和查询仍由 Agent 调用 CLI 完成。
+- 面板显示官方参数文档链接和模型约束提示；`--get-config` 能看到已保存的默认参数。
+- 旁边的「生图配置」按钮仍只配置图片，不受视频默认值影响。
 
 ### 选择视频默认模型
 
-视频默认模型与图片默认模型互不影响，保存在 `~/.yiai-image-gen/video-config.json`。如果尚未选择，先运行：
+视频默认模型与图片默认模型互不影响，保存在 `~/.yiai-image-gen/video-config.json`。默认模型和按模型保存的默认参数可在 DSH「视频配置」中设置，也可以用下面的 CLI。如果尚未选择，先运行：
 
 ```powershell
 # 查看共享凭据和视频默认模型
@@ -204,22 +267,41 @@ node "<视频技能目录>/scripts/generate.mjs" --choose-model "doubao-seedance
 - `--choose-model` 不带参数时只展示候选；带上模型 ID 时重新拉取列表并保存。
 - 不在列表中的自定义别名可用 `--set-model "<模型名>"`，生成时可能需要显式 `--provider`。
 - 模型是否真的可用仍取决于 Key 分组、模型白名单和上游配置；`/v1/models` 只表示可见性。
+- 切换默认模型不会清掉其他模型已保存的默认参数。`--get-config` 会显示当前默认模型已保存的参数；`--dry-run` 会显示每个参数来自命令行、视频配置还是插件默认。
+- `video-config.json` 的默认参数按精确模型保存，例如：
+
+  ```json
+  {
+    "default_model": "minimax-h3",
+    "generation_defaults": {
+      "minimax-h3": { "duration": 5, "resolution": "2K", "aspect": "16:9" }
+    }
+  }
+  ```
+
+  手动编辑该文件时，仍要满足模型约束；推荐优先用 DSH 视频配置或 CLI 保存。
 
 ### 生成视频
 
 默认行为是创建任务 → 轮询 → 下载保存。视频默认保存到 `~/Videos/yiai-video-gen`（不可写时回退到当前目录的 `yiai-videos`），命令会打印实际路径。
 
 ```powershell
-# 文生视频
-node "<视频技能目录>/scripts/generate.mjs" --prompt "海浪拍打礁石，镜头缓慢推进" --model "doubao-seedance-2-0-260128"
+# Seedance 文生视频（未指定时使用插件默认 5 秒 / 720p / adaptive）
+node "<视频技能目录>/scripts/generate.mjs" --prompt "海浪拍打礁石，镜头缓慢推进" --model "doubao-seedance-2-0-260128" --duration 5 --resolution 720p --aspect 16:9
+
+# MiniMax H3 文生视频：时长、分辨率、具体比例都必须确认（或已在 DSH 视频配置保存）
+node "<视频技能目录>/scripts/generate.mjs" --prompt "海浪拍打礁石，镜头缓慢推进" --model "minimax-h3" --duration 5 --resolution 2K --aspect 16:9
+
+# MiniMax H3 首帧图生视频：时长/分辨率仍确认；比例自动为 adaptive
+node "<视频技能目录>/scripts/generate.mjs" --prompt "让人物缓慢转头" --first-frame "./first.png" --model "minimax-h3" --duration 5 --resolution 2K
 
 # 首帧图生视频；HappyHorse 1.1 i2v 需要且只能有一张首帧
 node "<视频技能目录>/scripts/generate.mjs" --prompt "让人物缓慢转头" --first-frame "./first.png" --model "happyhorse-1.1-i2v"
 
-# 多参考图
-node "<视频技能目录>/scripts/generate.mjs" --prompt "保持角色服装和场景风格" --reference-image "./style.png" --reference-image "https://example.com/ref.jpg" --model "minimax-h3"
+# 多参考图；MiniMax H3 Lite 的参考生视频必须传具体比例
+node "<视频技能目录>/scripts/generate.mjs" --prompt "保持角色服装和场景风格" --reference-image "./style.png" --reference-image "https://example.com/ref.jpg" --model "minimax-h3" --duration 5 --resolution 2K --aspect 16:9
 
-# 免费预览，不联网、不需要 API Key
+# 免费预览，不联网、不需要 API Key；会显示参数来源和模型必填项
 node "<视频技能目录>/scripts/generate.mjs" --dry-run --prompt "海浪" --model "doubao-seedance-2-0-260128"
 ```
 
@@ -227,41 +309,41 @@ node "<视频技能目录>/scripts/generate.mjs" --dry-run --prompt "海浪" --m
 
 | 参数 | 说明 |
 | --- | --- |
-| `--prompt <text>` | 提示词；MiniMax 必需，Seedance / HappyHorse 可与图片二选一 |
-| `--first-frame <path 或 url>` | 首帧图片，最多一张 |
+| `--prompt <text>` | 提示词；MiniMax 必需（H3 最长 7000 字符），Seedance / HappyHorse 可与图片二选一 |
+| `--first-frame <path 或 url>` | 首帧图片，最多一张；MiniMax H3 Max 使用尾帧时必须同时提供 |
 | `--last-frame <path 或 url>` | 尾帧图片，最多一张；HappyHorse 不支持 |
-| `--reference-image <path 或 url>` | 参考图，最多 9 张，可重复 |
-| `--duration <秒>` | 视频时长；未指定时使用 provider 默认值 |
-| `--resolution <值>` | 分辨率；未指定时使用 provider 默认值 |
-| `--aspect <比例>` | 例如 `16:9`、`9:16`、`adaptive`；未指定时不发送 |
+| `--reference-image <path 或 url>` | 参考图，最多 9 张，可重复；不能与 MiniMax 首帧/尾帧混用 |
+| `--duration <秒>` | 视频时长；未指定时使用该模型视频配置默认，再回退插件默认；MiniMax H3 没有插件默认、必须配置或传入；Seedance 2.x 支持 `-1`（自动） |
+| `--resolution <值>` | 分辨率；同样优先使用模型视频配置默认，再回退插件默认；MiniMax H3 必须配置或传入 |
+| `--aspect <比例>` | 比例，例如 `16:9`、`9:16`、`adaptive`；MiniMax H3 纯文本必填具体比例且不能为 `adaptive`，图生视频按 `adaptive` 规则；Seedance 默认 `adaptive` |
 | `--output-dir <目录>` | 指定视频保存位置 |
 | `--submit-only` | 只创建任务并保存任务记录，立即返回 |
 | `--job-status [任务号]` | 查看最近视频任务或指定任务，不联网、不重发 |
 | `--resume <任务号>` | 继续查询已创建任务并下载，不会重新创建 |
 | `--poll-interval-seconds` / `--max-wait-seconds` | 查询间隔（默认 5 秒） / 本次最长等待（默认 1800 秒） |
 
-未指定 `--duration` / `--resolution` 时，CLI 会补 provider 默认值：
+参数优先级：命令行显式值 > 视频配置中该精确模型的 `generation_defaults` > 插件内置默认（如有） > 官方模式规则。
 
-| provider | 默认时长 | 默认分辨率 |
-| --- | --- | --- |
-| Seedance | 5 秒 | 720p |
-| MiniMax H3 | 5 秒 | 2K |
-| MiniMax Hailuo | 6 秒 | 768P |
-| HappyHorse | 5 秒 | 720P |
+| 模型 | 插件默认时长 | 插件默认分辨率 | 插件默认比例 |
+| --- | --- | --- | --- |
+| Seedance | 5 秒 | 720p | adaptive |
+| MiniMax H3 系列 | 无（必须确认或配置；建议 5 秒） | 无（必须确认或配置） | 无（纯文本必须确认具体值） |
+| MiniMax Hailuo | 6 秒 | 768P | 未指定 |
+| HappyHorse | 5 秒 | 720P | 未指定 |
 
-- 默认值会写入任务记录；用户明确指定时覆盖默认值。不要把默认值说成用户指定值。
-- `--dry-run` 会打印将要提交的 provider、模型、参数和请求体；本地图片的 base64 会被省略。
+- 已确认的默认值会写入任务记录；用户明确指定时覆盖配置或插件默认值。不要把配置值或默认值说成用户本次指定值。
+- `--dry-run` 会打印将要提交的 provider、模型、参数、参数来源（命令行 / 视频配置默认 / 插件默认 / 官方规则）、模型必填项和请求体；本地图片的 base64 会被省略。
 - 视频创建会扣费；状态查询和下载是免费操作。CLI 不会自动重试可能已经发出的创建请求。输出带 `[NO-AUTO-RETRY]` 时，不要自行重新提交。
 - 查询视频状态返回非 2xx（例如 HTTP 502）、网络错误或无法解析的响应时，CLI 会立即停止，把任务记录标记为 `query_failed` 并保留错误信息和 provider task ID；它不会继续轮询，也不会重新提交创建请求。之后用 `--resume <任务号>` 继续查询现成任务。
 - 视频任务记录默认保存在 `~/.yiai-image-gen/video-jobs/`（不可写时回退到当前目录的 `.yiai-video-gen-jobs/`）。记录不保存 API Key、提示词正文或图片 base64，但会保存 provider task ID 和结果链接。
 - 超时或被中断时，先用 `--job-status` 查看任务，再用 `--resume <任务号>` 继续；不要重新运行生成命令。只有明确处于未发出或已被网关拒绝的状态，才可以在修正问题后重新提交。
-- `--submit-only` 适合客户端容易超时的长任务；提交后同样用 `--resume` 完成。当前没有 DSH 视频配置面板，视频默认模型和所有视频参数都用上述 CLI 设置。
+- `--submit-only` 适合客户端容易超时的长任务；提交后同样用 `--resume` 完成。DSH 中可在「视频配置」保存默认模型和参数；其他智能体仍需先确认显式参数。
 
 ## 费用与安全
 
 - **费用**由你的 YiAI 网关、分组和上游渠道决定，插件不估算或显示价格；具体以你的 YiAI 控制台为准。
-- **配置面板不付费**：DSH 的「生图配置」只查询 `/v1/models` 并更新本地默认值，不会发起生图请求；实际生图仍由 Agent 调用 CLI 完成。当前面板不配置视频，也不发起视频请求。
-- **付费前校验**：缺少网关地址、API Key、参考图不合规、参数组合冲突或目录不可写时，不会发出生图或视频创建请求。视频参数还会在创建前检查输入角色和 provider 约束；对于内置档位无法确认的模型私有参数，以网关或上游的返回为准。
+- **配置面板不付费**：DSH 的「生图配置」和「视频配置」只查询 `/v1/models` 并更新本地默认值，不会发起生图或视频请求，也不会扣费；实际生成仍由 Agent 调用 CLI 完成。
+- **付费前校验**：缺少网关地址、API Key、参考图不合规、参数组合冲突、必填参数缺失或目录不可写时，不会发出生图或视频创建请求。视频参数会在创建前检查输入角色和 provider 约束，包括 MiniMax H3 必填时长/分辨率/纯文本具体比例、Seedance 模型分辨率/时长范围；对于内置档位无法确认的模型私有参数，以网关或上游的返回为准。
 - **绝不自动重发**：请求一旦可能发出，失败后不会自动重试、换模型、换参数或换接口。输出里带有 `[NO-AUTO-RETRY]` 时，不要自行重新提交。
 - **图片任务记录**：每次付费生图运行都会先打印 Job 号，并在发请求前写入 `~/.yiai-image-gen/jobs/`；如果该目录不可写，会改用当前目录的 `.yiai-image-gen-jobs/`。记录不包含 API Key、提示词正文或参考图片内容。
 - **视频任务记录**：视频 CLI 会在创建前写入 `~/.yiai-image-gen/video-jobs/`（不可写时改用当前目录的 `.yiai-video-gen-jobs/`）。记录不包含 API Key、提示词正文或图片 base64，创建成功后会保存 provider task ID；查询和下载分别使用 `--job-status` / `--resume`。
@@ -314,7 +396,7 @@ NO_PROXY=localhost,127.0.0.1
 
 - **装好插件后 Agent 没有使用它？** 新开一个对话，让客户端重新加载技能；确认安装的是 `yiai-tools` 插件包，并且 `yiai-image-gen` 和 `yiai-video-gen` 两个技能都存在，而不是只复制了其中一部分文件。
 - **为什么要选择默认模型？** 插件可以拉取当前网关的模型列表；选一个默认模型后，以后不用每次在请求里写模型名，也避免拿一个当前网关没有的模型去生成。直接对 Agent 说“帮我选默认模型”，或运行 `--choose-model`。
-- **怎么选择图片默认模型？** 在 DSH 聊天输入框的工具栏内点击「生图配置」选择并保存；也可以运行图片技能的 `--choose-model` 查看编号和模型 ID，再运行 `--choose-model "<编号或模型ID>"` 保存，或直接让 Agent 拉取列表让你选。视频默认模型用视频技能的 `--choose-model` 单独选择，见“视频生成”章节。
+- **怎么选择图片默认模型？** 在 DSH 聊天输入框的工具栏内点击「生图配置」选择并保存；也可以运行图片技能的 `--choose-model` 查看编号和模型 ID，再运行 `--choose-model "<编号或模型ID>"` 保存，或直接让 Agent 拉取列表让你选。视频默认模型在「视频配置」中单独选择，见“视频生成”章节。
 - **提示缺少 YiAI 网关地址或 API Key？** 把网关根地址和 Key 发给 Agent，它会让插件保存；手动配置的命令见上文。
 - **模型列表里没有我要的模型？** `/v1/models` 只反映当前 Key 的可见性。检查 Key 分组是否允许该模型、分组模型白名单、上游账号是否配置了该模型。
 - **点名模型后请求被拒绝？** 说明该 Key 的分组或上游可能不支持这个模型；插件不会自动换模型。查看返回的 HTTP 状态和消息后再处理。
@@ -326,9 +408,11 @@ NO_PROXY=localhost,127.0.0.1
 - **能生成 GIF 动图吗？** 模型支持时可以。例如 `gpt-image-2.6-sunburst`，使用 `--output-format gif`，并在提示词里描述动作和循环；DSH 配置面板的输出格式中也可以选择 `gif`。当前使用模型默认的帧数和帧间隔，不对外暴露帧数、帧间隔等 GIF 专属参数；其他模型是否支持以模型和网关的实际返回为准。
 - **支持 mask、流式中间图、异步图片任务或 Midjourney 吗？** 当前版本不支持这些能力；它只调用 YiAI 的同步 Images API，并保存最终图片。
 - **可以同时生成很多张吗？** 可以。用 `--count` 重复同一提示词，或用 `--batch-inline` 提交多个提示词；单次调用最多 100 个任务，并发最大 8。每个任务独立计费。
-- **怎么修改图片默认模型、默认生图参数或网关地址？** 在 DSH 聊天输入框的工具栏内点击「生图配置」可以同时更换默认模型和修改默认生图参数。也可以运行图片技能的 `--choose-model` 重新选择默认模型；不在模型列表里的自定义别名可用 `--set-model`。网关地址用 `--set-base-url`；查看当前默认模型、默认参数和网关地址用 `--get-config`。视频默认模型使用视频技能的 `--choose-model`，网关和 Key 使用同一份共享配置。
+- **怎么修改图片默认模型、默认生图参数或网关地址？** 在 DSH 聊天输入框的工具栏内点击「生图配置」可以同时更换默认模型和修改默认生图参数。也可以运行图片技能的 `--choose-model` 重新选择默认模型；不在模型列表里的自定义别名可用 `--set-model`。网关地址用 `--set-base-url`；查看当前默认模型、默认参数和网关地址用 `--get-config`。视频默认模型和视频默认参数在「视频配置」中设置，网关和 Key 使用同一份共享配置。
 - **视频支持哪些模型？** 当前支持 Seedance、MiniMax 和 HappyHorse 三个 provider；模型是否真正可用取决于 Key 分组、模型白名单和上游配置。`/v1/models` 里的其他视频模型（例如 Grok 视频）不会自动当作已支持模型。
-- **为什么 DSH 里没有视频配置按钮？** 当前 DSH 插件包只提供「生图配置」面板；视频默认模型和参数用 `yiai-video-gen` 的 CLI 设置，两个技能仍然共用网关地址和 API Key。
+- **为什么 DSH 里没有视频配置按钮？** 0.5.0 起 DSH 聊天输入框工具栏在「生图配置」旁提供「视频配置」按钮。若没有出现，确认插件已是 0.5.0 或更高版本、已移除同名旧包，然后刷新页面或重启 DSH 并新开对话。
+- **为什么 MiniMax H3 报缺少时长、分辨率或比例？** MiniMax H3 系列没有安全的插件默认值：时长和分辨率必填，纯文本比例必须是具体比例且不能为 `adaptive`。请在 DSH「视频配置」中为当前模型保存默认值，或在命令中显式传入 `--duration`、`--resolution`、`--aspect`；这是为了避免创建了必失败的任务。
+- **Seedance 参数怎么确认？** Seedance 必须提供 `model` 和内容（提示词或图片）；可选分辨率、时长和比例按模型系列取值。插件默认 5 秒 / 720p / `adaptive`；2.5 系列支持 4–30 秒，2.0 系列支持 4–15 秒，2.0/2.5 都可用 `-1` 表示自动时长。Fast / Mini / Flash 只支持 480p / 720p。其他智能体应在生成前把实际取值和官方文档链接告知并征求确认。
 - **视频任务超时或终端被关闭了怎么办？** 先运行视频技能的 `--job-status`，再对已创建的任务使用 `--resume <任务号>` 继续查询和下载；不要重新运行生成命令。路径和命令示例见“视频生成”章节。
 - **视频保存到哪里？** 默认是 `~/Videos/yiai-video-gen`；不可写时回退到当前目录的 `yiai-videos`。每次下载完成后都会打印绝对路径。
 - **能生成参考视频、参考音频或视频编辑吗？** 当前只支持提示词和图片（首帧 / 尾帧 / 参考图），不支持参考视频、参考音频和 HappyHorse `video-edit`。
@@ -380,13 +464,13 @@ node "<技能目录>/scripts/generate.mjs" --retry-download "<PENDING_JSON>"
 
 ## 升级
 
-- **DSH**：从 0.4.0 起插件包名为 `yiai-tools`，同时提供 `yiai-image-gen` 和 `yiai-video-gen` 两个技能。升级时先在插件设置中移除旧的 `yiai-image-gen`，再按上面的方式添加 `github:linzp6/yiai-tools`；不要同时启用旧包和新包。安装后新开对话。新版仍会在聊天输入框的工具栏内提供「生图配置」按钮（本版只配置图片）；如果没有出现，刷新页面或重启 DSH。
+- **DSH**：从 0.4.0 起插件包名为 `yiai-tools`，同时提供 `yiai-image-gen` 和 `yiai-video-gen` 两个技能。从更早的 `yiai-image-gen` 包升级时，先在插件设置中移除旧的 `yiai-image-gen`，再添加 `github:linzp6/yiai-tools`；不要同时启用旧包和新包。0.5.0 起聊天输入框工具栏同时提供「生图配置」和「视频配置」按钮，并按模型校验 MiniMax/Seedance 参数；安装或更新后新开对话，必要时刷新页面或重启 DSH。
 - **其他客户端**：复制新版的两个技能文件夹到技能目录；图片技能覆盖旧的 `yiai-image-gen`，视频技能新增 `yiai-video-gen`。然后新开对话。
-- 当前不支持插件自动更新。升级会保留已保存的网关地址、API Key、图片默认模型和默认生图参数；视频默认模型保存在 `video-config.json`。升级后可用 `--version` 确认版本，并用 `--get-config` 查看默认模型和 0.4.0 新增的视频默认模型。
+- 当前不支持插件自动更新。升级会保留已保存的网关地址、API Key、图片默认模型和默认生图参数；视频默认模型和已经保存的按模型默认参数保存在 `video-config.json`。升级后可用 `--version` 确认版本，并用 `--get-config` 查看默认模型和视频默认参数。
 
 ## 项目信息
 
-- 版本：`0.4.1`
+- 版本：`0.5.0`
 - 仓库：[linzp6/yiai-tools](https://github.com/linzp6/yiai-tools)
 - 需要：Node.js 18+
 - 许可证：LGPL-3.0-or-later

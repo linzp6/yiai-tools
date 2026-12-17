@@ -1,5 +1,5 @@
 export const PLUGIN_NAME = 'yiai-image-gen'
-export const VERSION = '0.4.1'
+export const VERSION = '0.5.0'
 export const DEFAULT_MODEL = 'gpt-image-2'
 
 export const MAX_ITEMS_PER_RUN = 100

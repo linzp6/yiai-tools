@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "YiAI Image & Video",
-    "description": "Generate and edit images and videos through your self-hosted YiAI gateway. Includes a DSH image settings button and CLI support for Seedance, MiniMax, and HappyHorse video."
+    "description": "Generate and edit images and videos through your self-hosted YiAI gateway. Includes DSH image and video settings buttons, model-specific validation for MiniMax H3 and Seedance video parameters, and CLI support for Seedance, MiniMax, and HappyHorse."
   }
 }

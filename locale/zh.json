@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "YiAI 生图与视频",
-    "description": "通过自托管的 YiAI 网关生成、修改图片和视频；在 DSH 聊天输入框工具栏内提供生图配置按钮，支持 Seedance、MiniMax、HappyHorse 视频。"
+    "description": "通过自托管的 YiAI 网关生成、修改图片和视频；在 DSH 聊天输入框工具栏内提供生图和视频配置按钮，按模型校验 MiniMax H3、Seedance 等视频参数，支持 Seedance、MiniMax、HappyHorse。"
   }
 }

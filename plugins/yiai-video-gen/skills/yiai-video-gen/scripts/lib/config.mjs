@@ -10,7 +10,8 @@ import {
   ensureWritableDir,
 } from './util.mjs'
 
-const VIDEO_CONFIG_KEYS = new Set(['default_model'])
+const VIDEO_CONFIG_KEYS = new Set(['default_model', 'generation_defaults'])
+const VIDEO_DEFAULT_KEYS = new Set(['duration', 'resolution', 'aspect'])
 
 export function homeDirectory(homeDir) {
   if (homeDir) return path.resolve(homeDir)
@@ -111,6 +112,41 @@ function parseVideoConfigValue(raw, filePath) {
   }
   const config = {}
   if (raw.default_model !== undefined) config.default_model = validateModelId(raw.default_model)
+  if (raw.generation_defaults !== undefined) {
+    const rawDefaults = raw.generation_defaults
+    if (!rawDefaults || typeof rawDefaults !== 'object' || Array.isArray(rawDefaults)) {
+      throw new CliError('视频配置字段 generation_defaults 必须是对象。', { code: 'invalid_config' })
+    }
+    const defaults = {}
+    for (const [modelKey, rawEntry] of Object.entries(rawDefaults)) {
+      const model = validateModelId(modelKey)
+      if (!rawEntry || typeof rawEntry !== 'object' || Array.isArray(rawEntry)) {
+        throw new CliError(`视频默认参数 "${model}" 必须是对象。`, { code: 'invalid_config' })
+      }
+      for (const key of Object.keys(rawEntry)) {
+        if (!VIDEO_DEFAULT_KEYS.has(key)) {
+          throw new CliError(`视频默认参数 "${model}" 中存在未知字段 "${key}"。`, { code: 'invalid_config' })
+        }
+      }
+      const entry = {}
+      if (rawEntry.duration !== undefined) {
+        if (!Number.isSafeInteger(rawEntry.duration) || rawEntry.duration === 0 || rawEntry.duration < -1) {
+          throw new CliError(`视频默认参数 "${model}".duration 必须是整数秒或 -1。`, { code: 'invalid_config' })
+        }
+        entry.duration = rawEntry.duration
+      }
+      for (const key of ['resolution', 'aspect']) {
+        if (rawEntry[key] !== undefined) {
+          if (typeof rawEntry[key] !== 'string' || rawEntry[key].trim() === '') {
+            throw new CliError(`视频默认参数 "${model}".${key} 必须是非空字符串。`, { code: 'invalid_config' })
+          }
+          entry[key] = rawEntry[key].trim()
+        }
+      }
+      defaults[model] = entry
+    }
+    config.generation_defaults = defaults
+  }
   return config
 }
 
@@ -145,6 +181,7 @@ export async function loadSettings({ env = process.env, cwd = process.cwd(), hom
     apiKeySource: envKey ? 'environment' : shared.config.api_key ? 'config' : 'none',
     defaultModel: video.config.default_model || null,
     defaultModelSource: video.config.default_model ? 'config' : 'default',
+    videoGenerationDefaults: video.config.generation_defaults || {},
     configDir: configDirectory(options),
     imageConfigPath: imageConfigPath(options),
     videoConfigPath: videoConfigPath(options),
@@ -171,6 +208,25 @@ export async function setVideoDefaultModel(options, raw) {
   const video = await loadVideoConfig(options)
   await atomicWriteJson(video.path, { ...video.config, default_model: model }, { mode: 0o600 })
   return model
+}
+
+export async function saveVideoGenerationDefaults(options, { model: rawModel, defaults }) {
+  const model = validateModelId(rawModel)
+  if (!defaults || typeof defaults !== 'object' || Array.isArray(defaults)) {
+    throw new CliError('视频默认参数必须是对象。', { code: 'invalid_config' })
+  }
+  const video = await loadVideoConfig(options)
+  const nextDefaults = { ...(video.config.generation_defaults || {}), [model]: { ...defaults } }
+  await atomicWriteJson(video.path, {
+    ...video.config,
+    default_model: model,
+    generation_defaults: nextDefaults,
+  }, { mode: 0o600 })
+  return {
+    model,
+    defaults: nextDefaults[model],
+    generationDefaults: nextDefaults,
+  }
 }
 
 export async function resolveOutputDirectory({ explicit, cwd = process.cwd(), homeDir } = {}) {

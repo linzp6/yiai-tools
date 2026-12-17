@@ -275,6 +275,7 @@ for (const testCase of LIFECYCLE_CASES) {
         '--model', testCase.model,
         '--prompt', prompt,
         '--first-frame', imagePath,
+        ...(testCase.provider === 'minimax' ? ['--duration', '5', '--resolution', '2K'] : []),
         '--poll-interval-seconds', '0.05',
         '--max-wait-seconds', '3',
       ], context)
@@ -471,6 +472,9 @@ test('status query failure stops immediately, records query_failed and can be re
     const failed = await runVideo([
       '--model', 'minimax-h3',
       '--prompt', 'status failure',
+      '--duration', '5',
+      '--resolution', '2K',
+      '--aspect', '16:9',
       '--poll-interval-seconds', '0.05',
       '--max-wait-seconds', '5',
     ], context)
@@ -528,6 +532,130 @@ test('dry-run needs no API key and does not create jobs or touch the network', a
     await assert.rejects(fs.access(path.join(context.configDir, 'video-jobs')))
   } finally {
     await server.close()
+    await removeTempDir(context.dir)
+  }
+})
+
+function previewBodyFrom(output) {
+  const marker = '请求体：'
+  const index = output.indexOf(marker)
+  assert.ok(index >= 0, `missing preview body in:\n${output}`)
+  const text = output.slice(index + marker.length)
+  const start = text.indexOf('{')
+  const end = text.lastIndexOf('}')
+  assert.ok(start >= 0 && end > start, `invalid preview JSON in:\n${output}`)
+  return JSON.parse(text.slice(start, end + 1))
+}
+
+test('video config defaults drive CLI parameters and set-model preserves them', async () => {
+  const context = await createContext('yiai-video-defaults-')
+  const server = await startServer(async (req, res) => {
+    sendJson(res, 200, { unexpected: true })
+  })
+  try {
+    await writeSharedConfig(context, { base_url: server.baseUrl })
+    await fs.writeFile(path.join(context.configDir, 'video-config.json'), `${JSON.stringify({
+      default_model: 'minimax-h3',
+      generation_defaults: {
+        'minimax-h3': { duration: 5, resolution: '2K', aspect: '16:9' },
+        'doubao-seedance-2-0-260128': { duration: -1, resolution: '720p', aspect: '16:9' },
+      },
+    }, null, 2)}\n`, 'utf8')
+
+    const minimax = await runVideo(['--dry-run', '--prompt', 'ocean'], context)
+    assert.equal(minimax.code, 0, minimax.err)
+    const minimaxBody = previewBodyFrom(minimax.out)
+    assert.equal(minimaxBody.model, 'minimax-h3')
+    assert.equal(minimaxBody.duration, 5)
+    assert.equal(minimaxBody.resolution, '2K')
+    assert.equal(minimaxBody.ratio, '16:9')
+    assert.match(minimax.out, /参数来源: duration=视频配置默认，resolution=视频配置默认，aspect=视频配置默认/)
+
+    const seedance = await runVideo([
+      '--dry-run',
+      '--model', 'doubao-seedance-2-0-260128',
+      '--prompt', 'ocean',
+    ], context)
+    assert.equal(seedance.code, 0, seedance.err)
+    const seedanceBody = previewBodyFrom(seedance.out)
+    assert.equal(seedanceBody.duration, -1)
+    assert.equal(seedanceBody.resolution, '720p')
+    assert.equal(seedanceBody.ratio, '16:9')
+
+    const config = await runVideo(['--get-config'], context)
+    assert.equal(config.code, 0)
+    assert.match(config.out, /视频默认模型: minimax-h3/)
+    assert.match(config.out, /视频默认参数（来自视频配置）: 时长 5 秒 \/ 分辨率 2K \/ 比例 16:9/)
+
+    const selected = await runVideo(['--set-model', 'minimax-h3-max'], context)
+    assert.equal(selected.code, 0, selected.err)
+    const stored = JSON.parse(await fs.readFile(path.join(context.configDir, 'video-config.json'), 'utf8'))
+    assert.equal(stored.default_model, 'minimax-h3-max')
+    assert.deepEqual(stored.generation_defaults, {
+      'minimax-h3': { duration: 5, resolution: '2K', aspect: '16:9' },
+      'doubao-seedance-2-0-260128': { duration: -1, resolution: '720p', aspect: '16:9' },
+    })
+    assert.equal(server.requests.length, 0)
+  } finally {
+    await server.close()
+    await removeTempDir(context.dir)
+  }
+})
+
+test('CLI rejects missing MiniMax text ratio and invalid Seedance parameters before creating', async () => {
+  const context = await createContext('yiai-video-params-')
+  try {
+    await writeSharedConfig(context, { base_url: 'https://yiai.example.com' })
+
+    const missingRequired = await runVideo([
+      '--dry-run',
+      '--model', 'minimax-h3',
+      '--prompt', 'ocean',
+    ], context)
+    assert.equal(missingRequired.code, 1)
+    assert.match(missingRequired.err, /需要显式指定时长/)
+    assert.match(missingRequired.err, /DSH 视频配置/)
+
+    const missingRatio = await runVideo([
+      '--dry-run',
+      '--model', 'minimax-h3',
+      '--prompt', 'ocean',
+      '--duration', '5',
+      '--resolution', '2K',
+    ], context)
+    assert.equal(missingRatio.code, 1)
+    assert.match(missingRatio.err, /MiniMax H3 纯文本（t2va）必须显式指定具体宽高比/)
+    assert.match(missingRatio.err, /不能使用 adaptive/)
+
+    const withRatio = await runVideo([
+      '--dry-run',
+      '--model', 'minimax-h3',
+      '--prompt', 'ocean',
+      '--duration', '5',
+      '--resolution', '2K',
+      '--aspect', '16:9',
+    ], context)
+    assert.equal(withRatio.code, 0, withRatio.err)
+    assert.equal(previewBodyFrom(withRatio.out).ratio, '16:9')
+
+    const mini1080 = await runVideo([
+      '--dry-run',
+      '--model', 'doubao-seedance-2-0-mini-260615',
+      '--prompt', 'ocean',
+      '--resolution', '1080p',
+    ], context)
+    assert.equal(mini1080.code, 1)
+    assert.match(mini1080.err, /分辨率可选值：480p、720p/)
+
+    const seedanceAuto = await runVideo([
+      '--dry-run',
+      '--model', 'doubao-seedance-2-0-260128',
+      '--prompt', 'ocean',
+      '--duration', '-1',
+    ], context)
+    assert.equal(seedanceAuto.code, 0, seedanceAuto.err)
+    assert.equal(previewBodyFrom(seedanceAuto.out).duration, -1)
+  } finally {
     await removeTempDir(context.dir)
   }
 })

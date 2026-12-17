@@ -7,6 +7,7 @@ window.__ModuleLoader__.load({
 
     const NS = 'yiai-tools'
     const CONFIG_ROUTE = 'yiai-tools/config'
+    const VIDEO_CONFIG_ROUTE = 'yiai-tools/video-config'
 
     const zh = {
       'imageConfig.button': '生图配置',
@@ -49,6 +50,65 @@ window.__ModuleLoader__.load({
       'imageConfig.footnote': '这些默认值跨会话生效，与 YiAI CLI 共用，并按模型档位（如 GPT Image、Grok Imagine、通用）分别保存；保存时也会把所选模型设为默认模型，这里只保存配置，不会生成图片或产生费用。当前请求中明确指定的模型、尺寸或其他参数仍然优先；实际支持与出图效果仍取决于模型和网关。',
       'imageConfig.reopenToRetry': '关闭后重新打开即可重新读取模型列表。',
       'imageConfig.profileGeneric': '通用',
+      'videoConfig.button': '视频配置',
+      'videoConfig.title': '默认视频配置',
+      'videoConfig.subtitle': '用于之后的新视频生成；只保存默认项，不会发起生成或扣费。',
+      'videoConfig.close': '关闭',
+      'videoConfig.cancel': '取消',
+      'videoConfig.save': '保存',
+      'videoConfig.saving': '保存中…',
+      'videoConfig.saved': '已保存，后续新视频会使用这些默认值。',
+      'videoConfig.loading': '正在读取视频模型和当前配置…',
+      'videoConfig.loadFailed': '读取配置失败：{message}',
+      'videoConfig.saveFailed': '保存失败：{message}',
+      'videoConfig.requestFailed': '请求失败（HTTP {status}）',
+      'videoConfig.invalidResponse': '配置接口返回了无效内容。',
+      'videoConfig.sessionUnauthorized': '当前会话未获授权，请刷新页面或重新登录后再试。',
+      'videoConfig.retry': '重新加载',
+      'videoConfig.model': '视频模型',
+      'videoConfig.modelPlaceholder': '请选择视频模型',
+      'videoConfig.modelNotChosen': '当前尚未明确选择默认视频模型；保存后会记为你的默认模型。',
+      'videoConfig.notInList': '（不在当前 /v1/models 列表中）',
+      'videoConfig.modelListFailed': '读取 /v1/models 失败：{message}',
+      'videoConfig.missingCredentials': '请先让 Agent 配置 YiAI 网关地址和 API Key，再选择默认视频模型。',
+      'videoConfig.missingBase': '请先让 Agent 配置 YiAI 网关地址。',
+      'videoConfig.missingApiKey': '请先让 Agent 配置 YiAI API Key。',
+      'videoConfig.noVideoModels': '当前 /v1/models 中没有已知的视频模型。仍可保存当前模型和参数，或让 Agent 帮你设置模型。',
+      'videoConfig.duration': '时长（秒）',
+      'videoConfig.resolution': '分辨率',
+      'videoConfig.aspect': '宽高比',
+      'videoConfig.unset': '不设置',
+      'videoConfig.durationValues': '可选：{values} 秒',
+      'videoConfig.durationRange': '范围：{min}–{max} 秒',
+      'videoConfig.durationAuto': '允许 -1（自动时长）',
+      'videoConfig.required': '必填',
+      'videoConfig.requiredSuffix': '（必填）',
+      'videoConfig.durationRequired': '请填写时长。',
+      'videoConfig.resolutionRequired': '请填写分辨率。',
+      'videoConfig.aspectRequired': '请选择宽高比。',
+      'videoConfig.aspectConcreteRequired': 'MiniMax 默认比例必须是具体比例，不能是 adaptive。',
+      'videoConfig.contentRequired': '提示词/图片内容仍需每次生成时提供；这里只保存默认生成参数。',
+      'videoConfig.requiredHint': '标有“必填”的字段保存前必须填写，否则新请求可能缺少模型必需参数。',
+      'videoConfig.footnote': '这些默认值按模型保存，与视频 CLI 共用（~/.yiai-image-gen/video-config.json）。保存时会把所选模型设为默认视频模型；这里只保存配置，不会生成视频或扣费。请求中显式传入的参数仍然优先，实际支持与结果以模型和网关为准。',
+      'videoConfig.sourceNote': '只保存默认值；修改后不会自动创建视频任务。',
+      'videoConfig.reopenToRetry': '关闭后重新打开即可重新读取模型列表。',
+      'videoConfig.officialDocs': '官方参数说明：',
+      'videoConfig.docsLink': '查看官方文档',
+      'videoConfig.resolutionPlaceholder': '例如 720P、1080P',
+      'videoConfig.noSpec': '无法读取该模型的参数说明，请先选择当前插件支持的视频模型。',
+      'videoConfig.modelRequired': '请选择视频模型。',
+      'videoConfig.note-minimax-content-text': 'content 必须包含非空文本提示词。',
+      'videoConfig.note-minimax-t2va-ratio': 'MiniMax H3 纯文本（t2va）必须显式指定具体比例（16:9、4:3、1:1、3:4、9:16、21:9），不能使用 adaptive。',
+      'videoConfig.note-minimax-i2va-ratio': 'MiniMax H3 使用首帧/尾帧时，比例固定为 adaptive。',
+      'videoConfig.note-minimax-r2va-lite': 'MiniMax H3 Lite 参考生视频（r2va）不支持 adaptive，必须指定具体比例。',
+      'videoConfig.note-minimax-max-last-frame': 'MiniMax H3 Max 使用尾帧时必须同时提供首帧。',
+      'videoConfig.note-minimax-legacy-model': '旧版 MiniMax Hailuo 的参数能力可能不同，生成前请确认上游支持。',
+      'videoConfig.note-seedance-content-required': 'Seedance 必须提供 model 和 content（提示词或图片）。',
+      'videoConfig.note-seedance-ratio-default': 'Seedance 比例默认 adaptive，可选 16:9、4:3、1:1、3:4、9:16、21:9、adaptive。',
+      'videoConfig.note-seedance-2-5-duration': 'Seedance 2.5 官方默认时长为 -1（自动）；本插件默认 5 秒，可在此改为 -1。',
+      'videoConfig.note-seedance-small-resolution': 'Fast / Mini / Flash 子型号只支持 480p 和 720p。',
+      'videoConfig.note-seedance-auto-duration': 'Seedance 2.x 支持 -1（自动时长）；实际时长范围随模型版本变化。',
+      'videoConfig.note-happyhorse-flexible-params': 'HappyHorse 的时长/分辨率可用范围取决于具体上游模型。',
     }
 
     const en = {
@@ -92,6 +152,65 @@ window.__ModuleLoader__.load({
       'imageConfig.footnote': 'These defaults apply across sessions, are shared with the YiAI CLI, and are stored separately for each model profile (GPT Image, Grok Imagine, Generic). Saving also sets the selected model as your default. This panel only saves settings; it does not generate images or incur charges. A model, size, or other parameter explicitly supplied for a request still takes precedence; actual support and results depend on the model and gateway.',
       'imageConfig.reopenToRetry': 'Close and reopen this dialog to reload the model list.',
       'imageConfig.profileGeneric': 'Generic',
+      'videoConfig.button': 'Video settings',
+      'videoConfig.title': 'Default video settings',
+      'videoConfig.subtitle': 'Applies to new video generations; saving only stores defaults and never starts a generation or incurs charges.',
+      'videoConfig.close': 'Close',
+      'videoConfig.cancel': 'Cancel',
+      'videoConfig.save': 'Save',
+      'videoConfig.saving': 'Saving…',
+      'videoConfig.saved': 'Saved. New videos will use these defaults.',
+      'videoConfig.loading': 'Loading video models and current settings…',
+      'videoConfig.loadFailed': 'Failed to load settings: {message}',
+      'videoConfig.saveFailed': 'Failed to save: {message}',
+      'videoConfig.requestFailed': 'Request failed (HTTP {status})',
+      'videoConfig.invalidResponse': 'The settings endpoint returned an invalid response.',
+      'videoConfig.sessionUnauthorized': 'This session is not authorized. Refresh the page or sign in again and retry.',
+      'videoConfig.retry': 'Reload',
+      'videoConfig.model': 'Video model',
+      'videoConfig.modelPlaceholder': 'Choose a video model',
+      'videoConfig.modelNotChosen': 'No default video model has been chosen yet. Saving records the selected model as your default.',
+      'videoConfig.notInList': '(not in the current /v1/models list)',
+      'videoConfig.modelListFailed': 'Failed to load /v1/models: {message}',
+      'videoConfig.missingCredentials': 'Ask the agent to configure the YiAI gateway URL and API key first, then choose a default video model.',
+      'videoConfig.missingBase': 'Ask the agent to configure the YiAI gateway URL first.',
+      'videoConfig.missingApiKey': 'Ask the agent to configure the YiAI API key first.',
+      'videoConfig.noVideoModels': 'No known video models are listed by /v1/models right now. You can still save the current model and parameters, or set a model through the agent.',
+      'videoConfig.duration': 'Duration (seconds)',
+      'videoConfig.resolution': 'Resolution',
+      'videoConfig.aspect': 'Aspect ratio',
+      'videoConfig.unset': 'Not set',
+      'videoConfig.durationValues': 'Allowed: {values} seconds',
+      'videoConfig.durationRange': 'Range: {min}–{max} seconds',
+      'videoConfig.durationAuto': '-1 (auto duration) is allowed',
+      'videoConfig.required': 'Required',
+      'videoConfig.requiredSuffix': ' (Required)',
+      'videoConfig.durationRequired': 'Enter a duration.',
+      'videoConfig.resolutionRequired': 'Enter a resolution.',
+      'videoConfig.aspectRequired': 'Choose an aspect ratio.',
+      'videoConfig.aspectConcreteRequired': 'MiniMax needs a concrete default aspect ratio; adaptive is not allowed.',
+      'videoConfig.contentRequired': 'Prompt/image content is still required for each generation; this panel only saves default generation parameters.',
+      'videoConfig.requiredHint': 'Fields marked Required must be filled before saving, so new requests do not miss required model parameters.',
+      'videoConfig.footnote': 'These defaults are stored per model and shared with the video CLI (~/.yiai-image-gen/video-config.json). Saving also sets the selected model as the default video model. This panel only saves settings; it does not generate videos or incur charges. Parameters explicitly supplied in a request still take precedence; actual support and results depend on the model and gateway.',
+      'videoConfig.sourceNote': 'Only defaults are saved; changing them does not create a video task.',
+      'videoConfig.reopenToRetry': 'Close and reopen this dialog to reload the model list.',
+      'videoConfig.officialDocs': 'Official parameter reference:',
+      'videoConfig.docsLink': 'Open documentation',
+      'videoConfig.resolutionPlaceholder': 'e.g. 720P, 1080P',
+      'videoConfig.noSpec': 'Cannot read the parameter specification for this model. Choose a video model supported by this plugin first.',
+      'videoConfig.modelRequired': 'Choose a video model.',
+      'videoConfig.note-minimax-content-text': 'content must include a non-empty text prompt.',
+      'videoConfig.note-minimax-t2va-ratio': 'MiniMax H3 text-to-video requires a concrete aspect ratio (16:9, 4:3, 1:1, 3:4, 9:16, or 21:9); adaptive is rejected.',
+      'videoConfig.note-minimax-i2va-ratio': 'With first/last-frame images, MiniMax H3 forces ratio to adaptive.',
+      'videoConfig.note-minimax-r2va-lite': 'MiniMax H3 Lite reference-to-video does not accept adaptive; choose a concrete ratio.',
+      'videoConfig.note-minimax-max-last-frame': 'MiniMax H3 Max requires a first frame whenever a last frame is used.',
+      'videoConfig.note-minimax-legacy-model': 'Legacy MiniMax Hailuo capabilities may differ; verify upstream support before generating.',
+      'videoConfig.note-seedance-content-required': 'Seedance requires model and content (prompt or images).',
+      'videoConfig.note-seedance-ratio-default': 'Seedance defaults ratio to adaptive; allowed values are 16:9, 4:3, 1:1, 3:4, 9:16, 21:9, and adaptive.',
+      'videoConfig.note-seedance-2-5-duration': 'Official Seedance 2.5 default duration is -1 (auto); this plugin defaults to 5 seconds unless you configure it here.',
+      'videoConfig.note-seedance-small-resolution': 'Fast / Mini / Flash variants support only 480p and 720p.',
+      'videoConfig.note-seedance-auto-duration': 'Seedance 2.x accepts -1 (auto); the valid duration range depends on the model version.',
+      'videoConfig.note-happyhorse-flexible-params': 'HappyHorse duration/resolution availability depends on the specific upstream model.',
     }
 
     const CSS = `
@@ -222,7 +341,8 @@ window.__ModuleLoader__.load({
   color: var(--dsw-alias-label-secondary);
 }
 .yiai-imgcfg-field select,
-.yiai-imgcfg-field input[type="text"] {
+.yiai-imgcfg-field input[type="text"],
+.yiai-imgcfg-field input[type="number"] {
   width: 100%;
   min-width: 0;
   height: 32px;
@@ -236,7 +356,8 @@ window.__ModuleLoader__.load({
   line-height: 30px;
 }
 .yiai-imgcfg-field select:disabled,
-.yiai-imgcfg-field input[type="text"]:disabled {
+.yiai-imgcfg-field input[type="text"]:disabled,
+.yiai-imgcfg-field input[type="number"]:disabled {
   opacity: 0.55;
 }
 .yiai-imgcfg-grid {
@@ -340,9 +461,15 @@ window.__ModuleLoader__.load({
 .yiai-imgcfg-cancel:focus-visible,
 .yiai-imgcfg-save:focus-visible,
 .yiai-imgcfg-field select:focus-visible,
-.yiai-imgcfg-field input[type="text"]:focus-visible {
+.yiai-imgcfg-field input[type="text"]:focus-visible,
+.yiai-imgcfg-field input[type="number"]:focus-visible {
   outline: 2px solid var(--dsw-alias-link);
   outline-offset: 1px;
+}
+.yiai-imgcfg-doclink {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 @media (max-width: 640px) {
   .yiai-imgcfg-overlay {
@@ -1101,24 +1228,727 @@ window.__ModuleLoader__.load({
       )
     }
 
+    function videoModelOptionsFor(data) {
+      return asArray(data?.models).filter((model) => model && typeof model.id === 'string')
+    }
+
+    function videoModelFor(data, modelId) {
+      return videoModelOptionsFor(data).find((model) => model.id === modelId) || null
+    }
+
+    function videoModelLabel(model, tr) {
+      const parts = [model.id]
+      const label = model.familyLabel || model.providerLabel
+      if (label) parts.push(label)
+      let text = parts.join(' — ')
+      if (model.notInList) text += ` ${tr('videoConfig.notInList')}`
+      return text
+    }
+
+    function videoFieldOptions(field, fieldName) {
+      if (!field) return []
+      return asArray(fieldName === 'aspect' ? (field.uiOptions || field.options) : field.options)
+    }
+
+    function normalizeVideoFormValue(field, fieldName, raw) {
+      if (raw === undefined || raw === null || raw === '') return ''
+      const text = String(raw)
+      if (fieldName === 'duration') {
+        const seconds = Number(text)
+        if (!Number.isInteger(seconds)) return null
+        if (seconds === -1) return field?.allowAuto ? '-1' : null
+        if (Array.isArray(field?.values)) {
+          return field.values.includes(seconds) ? String(seconds) : null
+        }
+        if (typeof field?.min === 'number' && seconds < field.min) return null
+        if (typeof field?.max === 'number' && seconds > field.max) return null
+        return String(seconds)
+      }
+      const options = videoFieldOptions(field, fieldName)
+      if (options.length > 0) {
+        const wanted = text.toLowerCase()
+        return options.find((option) => String(option).toLowerCase() === wanted) || null
+      }
+      return text.trim()
+    }
+
+    function videoFormFromData(data, modelId) {
+      const model = videoModelFor(data, modelId || data?.defaultModel || '')
+      if (!model || !model.spec) {
+        return { model: '', duration: '', resolution: '', aspect: '' }
+      }
+      const fields = model.spec.fields || {}
+      const stored = data?.generationDefaults?.[model.id] || {}
+      function valueFor(fieldName) {
+        const field = fields[fieldName]
+        const fromStored = normalizeVideoFormValue(field, fieldName, stored[fieldName])
+        if (fromStored) return fromStored
+        const suggested = normalizeVideoFormValue(field, fieldName, field?.suggested)
+        if (suggested) return suggested
+        const fallback = normalizeVideoFormValue(field, fieldName, field?.default)
+        return fallback || ''
+      }
+      return {
+        model: model.id,
+        duration: valueFor('duration'),
+        resolution: valueFor('resolution'),
+        aspect: valueFor('aspect'),
+      }
+    }
+
+    function localVideoModelError(data, tr) {
+      if (!data?.modelError) return null
+      if (data.modelErrorCode === 'missing_credentials') return tr('videoConfig.missingCredentials')
+      if (data.modelErrorCode === 'missing_base_url') return tr('videoConfig.missingBase')
+      if (data.modelErrorCode === 'missing_api_key') return tr('videoConfig.missingApiKey')
+      return tr('videoConfig.modelListFailed', { message: data.modelError })
+    }
+
+    function videoFieldLabel(tr, key, field) {
+      const base = tr(`videoConfig.${key}`)
+      return field?.requiredForDefault ? `${base}${tr('videoConfig.requiredSuffix')}` : base
+    }
+
+    function videoDurationHint(field, tr) {
+      if (!field) return ''
+      const parts = []
+      if (Array.isArray(field.values) && field.values.length > 0) {
+        parts.push(tr('videoConfig.durationValues', { values: field.values.join(' / ') }))
+      } else if (typeof field.min === 'number' && typeof field.max === 'number') {
+        parts.push(tr('videoConfig.durationRange', { min: field.min, max: field.max }))
+      }
+      if (field.allowAuto) parts.push(tr('videoConfig.durationAuto'))
+      return parts.join(' · ')
+    }
+
+    function videoNoteText(tr, key) {
+      const id = `videoConfig.note-${key}`
+      const text = tr(id)
+      return typeof text === 'string' && text && text !== id ? text : ''
+    }
+
+    function VideoSettingsTrigger({ store, t }) {
+      const tr = typeof t === 'function' ? t : (key) => key
+      const open = useOpenStore(store)
+      return h(Fragment, null,
+        h('style', null, CSS),
+        h('button', {
+          type: 'button',
+          className: 'yiai-imgcfg-button',
+          'aria-label': tr('videoConfig.button'),
+          'aria-haspopup': 'dialog',
+          'aria-expanded': open,
+          onClick: () => { store.set(true) },
+        },
+        h('svg', {
+          width: 14,
+          height: 14,
+          viewBox: '0 0 16 16',
+          fill: 'none',
+          'aria-hidden': true,
+          focusable: false,
+        },
+        h('rect', {
+          x: 1.5,
+          y: 3,
+          width: 13,
+          height: 10,
+          rx: 2,
+          stroke: 'currentColor',
+          strokeWidth: 1.3,
+        }),
+        h('path', {
+          d: 'M6.5 5.8v4.4L10.5 8z',
+          fill: 'currentColor',
+        }),
+        ),
+        h('span', null, tr('videoConfig.button')),
+        ),
+      )
+    }
+
+    function VideoSettingsDialog({ store, t }) {
+      const tr = typeof t === 'function' ? t : (key) => key
+      const open = useOpenStore(store)
+      const [loading, setLoading] = useState(false)
+      const [data, setData] = useState(null)
+      const [form, setForm] = useState(null)
+      const [loadError, setLoadError] = useState(null)
+      const [saveError, setSaveError] = useState(null)
+      const [saving, setSaving] = useState(false)
+      const [saved, setSaved] = useState(false)
+      const abortRef = useRef(null)
+      const dialogRef = useRef(null)
+      const headingId = useId()
+      const subtitleId = useId()
+      const feedbackId = useId()
+
+      async function load() {
+        abortRef.current?.abort()
+        const controller = new AbortController()
+        abortRef.current = controller
+        setLoading(true)
+        setLoadError(null)
+        setSaveError(null)
+        setSaved(false)
+        setData(null)
+        setForm(null)
+        try {
+          const response = await fetch(VIDEO_CONFIG_ROUTE, {
+            signal: controller.signal,
+            cache: 'no-store',
+            headers: { accept: 'application/json' },
+          })
+          let body = null
+          try {
+            body = await response.json()
+          } catch {
+            body = null
+          }
+          if (response.status === 401 || response.status === 403) {
+            throw new Error(tr('videoConfig.sessionUnauthorized'))
+          }
+          if (!response.ok) {
+            const detail = body && typeof body.error === 'string' && body.error
+              ? body.error
+              : tr('videoConfig.requestFailed', { status: response.status })
+            throw new Error(detail)
+          }
+          if (!body || typeof body !== 'object') {
+            throw new Error(tr('videoConfig.invalidResponse'))
+          }
+          setData(body)
+          setForm(videoFormFromData(body, body.defaultModel))
+        } catch (error) {
+          if (error?.name !== 'AbortError') {
+            setLoadError(tr('videoConfig.loadFailed', {
+              message: error?.message || String(error),
+            }))
+          }
+        } finally {
+          if (abortRef.current === controller) {
+            abortRef.current = null
+            setLoading(false)
+          }
+        }
+      }
+
+      useEffect(() => {
+        if (!open) return undefined
+        void load()
+        return () => {
+          abortRef.current?.abort()
+          abortRef.current = null
+        }
+      }, [open])
+
+      useEffect(() => {
+        if (!open) return undefined
+        const previous = document.activeElement
+        dialogRef.current?.focus()
+        return () => {
+          if (previous && typeof previous.focus === 'function' && document.contains(previous)) {
+            previous.focus()
+          }
+        }
+      }, [open])
+
+      useEffect(() => {
+        if (!open) return undefined
+        function onKeyDown(event) {
+          if (event.key === 'Escape' && event.isComposing) return
+          if (event.key === 'Escape') {
+            event.preventDefault()
+            event.stopPropagation()
+            if (!saving) closeDialog()
+            return
+          }
+          if (event.key !== 'Tab') return
+          const root = dialogRef.current
+          if (!root) return
+          const focusable = Array.from(root.querySelectorAll(
+            'button:not([disabled]), select:not([disabled]), input:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+          )).filter((element) => element.getClientRects().length > 0)
+          if (focusable.length === 0) {
+            event.preventDefault()
+            root.focus()
+            return
+          }
+          const first = focusable[0]
+          const last = focusable[focusable.length - 1]
+          const active = document.activeElement
+          if (!active || !root.contains(active)) {
+            event.preventDefault()
+            if (event.shiftKey) last.focus()
+            else first.focus()
+            return
+          }
+          if (event.shiftKey && (active === first || active === root)) {
+            event.preventDefault()
+            last.focus()
+          } else if (!event.shiftKey && active === last) {
+            event.preventDefault()
+            first.focus()
+          }
+        }
+        document.addEventListener('keydown', onKeyDown, true)
+        return () => document.removeEventListener('keydown', onKeyDown, true)
+      }, [open, saving])
+
+      function closeDialog() {
+        if (saving) return
+        abortRef.current?.abort()
+        abortRef.current = null
+        setLoading(false)
+        setData(null)
+        setForm(null)
+        setLoadError(null)
+        setSaveError(null)
+        setSaved(false)
+        store.set(false)
+      }
+
+      function markChanged() {
+        setSaveError(null)
+        setSaved(false)
+      }
+
+      function updateForm(patch) {
+        setForm((current) => (current ? { ...current, ...patch } : current))
+        markChanged()
+      }
+
+      function handleModelChange(event) {
+        if (!data || !form) return
+        setForm(videoFormFromData(data, event.target.value))
+        markChanged()
+      }
+
+      async function save() {
+        if (!data || !form || saving) return
+        if (!form.model) {
+          setSaveError(tr('videoConfig.modelRequired'))
+          return
+        }
+        const model = videoModelFor(data, form.model)
+        const spec = model?.spec
+        if (!spec) {
+          setSaveError(tr('videoConfig.noSpec'))
+          return
+        }
+        for (const fieldName of asArray(spec.requiredForDefault)) {
+          if (!String(form[fieldName] ?? '').trim()) {
+            const key = fieldName === 'duration'
+              ? 'videoConfig.durationRequired'
+              : fieldName === 'resolution'
+                ? 'videoConfig.resolutionRequired'
+                : 'videoConfig.aspectRequired'
+            setSaveError(tr(key))
+            return
+          }
+        }
+        if (model.provider === 'minimax' && form.aspect === 'adaptive') {
+          setSaveError(tr('videoConfig.aspectConcreteRequired'))
+          return
+        }
+        const defaults = {}
+        if (form.duration !== '') defaults.duration = String(form.duration).trim()
+        if (form.resolution !== '') defaults.resolution = String(form.resolution).trim()
+        if (form.aspect !== '') defaults.aspect = form.aspect
+
+        abortRef.current?.abort()
+        const controller = new AbortController()
+        abortRef.current = controller
+        setSaving(true)
+        setSaveError(null)
+        setSaved(false)
+        try {
+          const response = await fetch(VIDEO_CONFIG_ROUTE, {
+            method: 'POST',
+            signal: controller.signal,
+            headers: {
+              accept: 'application/json',
+              'content-type': 'application/json',
+            },
+            body: JSON.stringify({ model: form.model, defaults }),
+          })
+          let body = null
+          try {
+            body = await response.json()
+          } catch {
+            body = null
+          }
+          if (response.status === 401 || response.status === 403) {
+            throw new Error(tr('videoConfig.sessionUnauthorized'))
+          }
+          if (!response.ok) {
+            const detail = body && typeof body.error === 'string' && body.error
+              ? body.error
+              : tr('videoConfig.requestFailed', { status: response.status })
+            throw new Error(detail)
+          }
+          if (!body || typeof body !== 'object') {
+            throw new Error(tr('videoConfig.invalidResponse'))
+          }
+          const nextData = {
+            ...data,
+            defaultModel: body.defaultModel,
+            defaultModelSource: body.defaultModelSource,
+            generationDefaults: body.generationDefaults,
+          }
+          setData(nextData)
+          setForm(videoFormFromData(nextData, body.defaultModel))
+          setSaved(true)
+        } catch (error) {
+          if (error?.name !== 'AbortError') {
+            setSaveError(tr('videoConfig.saveFailed', {
+              message: error?.message || String(error),
+            }))
+          }
+        } finally {
+          if (abortRef.current === controller) {
+            abortRef.current = null
+            setSaving(false)
+          }
+        }
+      }
+
+      function renderForm() {
+        if (!data || !form) return null
+        const models = videoModelOptionsFor(data)
+        const model = videoModelFor(data, form.model)
+        const spec = model?.spec || null
+        const fields = spec?.fields || {}
+        const modelError = localVideoModelError(data, tr)
+        const showNoModels = !modelError && models.length === 0
+        const disabled = saving || loading
+        const children = []
+
+        children.push(
+          h('label', { key: 'model', className: 'yiai-imgcfg-field' },
+            h('span', { className: 'yiai-imgcfg-label' }, tr('videoConfig.model')),
+            h('select', {
+              value: form.model,
+              disabled,
+              onChange: handleModelChange,
+            },
+            h('option', { value: '' }, tr('videoConfig.modelPlaceholder')),
+            models.map((item) => h('option', {
+              key: item.id,
+              value: item.id,
+            }, videoModelLabel(item, tr))),
+            ),
+          ),
+        )
+
+        if (!data.defaultModel) {
+          children.push(h('p', {
+            key: 'model-not-chosen',
+            className: 'yiai-imgcfg-note',
+          }, tr('videoConfig.modelNotChosen')))
+        }
+
+        if (modelError) {
+          children.push(h('p', {
+            key: 'model-error',
+            className: 'yiai-imgcfg-note yiai-imgcfg-error',
+            role: 'alert',
+          }, modelError))
+          if (!isMissingCredentialError(data)) {
+            children.push(h('p', {
+              key: 'reopen-note',
+              className: 'yiai-imgcfg-note',
+            }, tr('videoConfig.reopenToRetry')))
+          }
+        } else if (showNoModels) {
+          children.push(h('p', {
+            key: 'no-models',
+            className: 'yiai-imgcfg-note yiai-imgcfg-warning',
+          }, tr('videoConfig.noVideoModels')))
+        }
+
+        if (!spec) {
+          if (form.model) {
+            children.push(h('p', {
+              key: 'no-spec',
+              className: 'yiai-imgcfg-note',
+            }, tr('videoConfig.noSpec')))
+          }
+        } else {
+          if (asArray(spec.requiredForDefault).length > 0) {
+            children.push(h('p', {
+              key: 'required-hint',
+              className: 'yiai-imgcfg-note',
+            }, tr('videoConfig.requiredHint')))
+          }
+
+          const durationField = fields.duration
+          const resolutionField = fields.resolution
+          const aspectField = fields.aspect
+          const durationHint = videoDurationHint(durationField, tr)
+          const resolutionOptions = asArray(resolutionField?.options)
+          const aspectOptions = asArray(aspectField?.uiOptions || aspectField?.options)
+          const describedBy = saveError ? feedbackId : undefined
+
+          const durationControl = Array.isArray(durationField?.values)
+            ? h('select', {
+              value: form.duration,
+              disabled,
+              'aria-describedby': describedBy,
+              onChange: (event) => updateForm({ duration: event.target.value }),
+            },
+            durationField.values.map((value) => h('option', {
+              key: value,
+              value: String(value),
+            }, String(value))),
+            )
+            : h('input', {
+              type: 'number',
+              value: form.duration,
+              disabled,
+              step: 1,
+              min: durationField?.allowAuto ? -1 : durationField?.min,
+              max: durationField?.max,
+              'aria-describedby': describedBy,
+              onChange: (event) => updateForm({ duration: event.target.value }),
+            })
+
+          const resolutionControl = resolutionOptions.length > 0 && !resolutionField?.allowCustom
+            ? h('select', {
+              value: form.resolution,
+              disabled,
+              'aria-describedby': describedBy,
+              onChange: (event) => updateForm({ resolution: event.target.value }),
+            },
+            resolutionOptions.map((value) => h('option', {
+              key: value,
+              value,
+            }, value)),
+            )
+            : h('input', {
+              type: 'text',
+              value: form.resolution,
+              disabled,
+              spellCheck: false,
+              autoComplete: 'off',
+              placeholder: tr('videoConfig.resolutionPlaceholder'),
+              'aria-describedby': describedBy,
+              onChange: (event) => updateForm({ resolution: event.target.value }),
+            })
+
+          const aspectControl = aspectOptions.length > 0 && !aspectField?.allowCustom
+            ? h('select', {
+              value: form.aspect,
+              disabled,
+              'aria-describedby': describedBy,
+              onChange: (event) => updateForm({ aspect: event.target.value }),
+            },
+            aspectField?.allowUnset ? h('option', { value: '' }, tr('videoConfig.unset')) : null,
+            aspectOptions.map((value) => h('option', {
+              key: value,
+              value,
+            }, value)),
+            )
+            : h('input', {
+              type: 'text',
+              value: form.aspect,
+              disabled,
+              spellCheck: false,
+              autoComplete: 'off',
+              'aria-describedby': describedBy,
+              onChange: (event) => updateForm({ aspect: event.target.value }),
+            })
+
+          children.push(
+            h('div', { key: 'fields', className: 'yiai-imgcfg-grid' },
+              h('label', { className: 'yiai-imgcfg-field' },
+                h('span', { className: 'yiai-imgcfg-label' }, videoFieldLabel(tr, 'duration', durationField)),
+                durationControl,
+                durationHint
+                  ? h('span', { className: 'yiai-imgcfg-note' }, durationHint)
+                  : null,
+              ),
+              h('label', { className: 'yiai-imgcfg-field' },
+                h('span', { className: 'yiai-imgcfg-label' }, videoFieldLabel(tr, 'resolution', resolutionField)),
+                resolutionControl,
+              ),
+              h('label', { className: 'yiai-imgcfg-field' },
+                h('span', { className: 'yiai-imgcfg-label' }, videoFieldLabel(tr, 'aspect', aspectField)),
+                aspectControl,
+              ),
+            ),
+          )
+
+          const renderedNotes = new Set()
+          for (const key of asArray(spec.noteKeys)) {
+            const text = videoNoteText(tr, key)
+            if (!text || renderedNotes.has(text)) continue
+            renderedNotes.add(text)
+            children.push(h('p', {
+              key: `note-${key}`,
+              className: 'yiai-imgcfg-note',
+            }, text))
+          }
+          children.push(h('p', {
+            key: 'content-note',
+            className: 'yiai-imgcfg-note',
+          }, tr('videoConfig.contentRequired')))
+          if (spec.docs?.url) {
+            children.push(h('p', {
+              key: 'docs',
+              className: 'yiai-imgcfg-note',
+            }, tr('videoConfig.officialDocs'), ' ',
+            h('a', {
+              className: 'yiai-imgcfg-link yiai-imgcfg-doclink',
+              href: spec.docs.url,
+              target: '_blank',
+              rel: 'noreferrer',
+            }, tr('videoConfig.docsLink'))))
+          }
+        }
+
+        children.push(h('p', {
+          key: 'source-note',
+          className: 'yiai-imgcfg-note',
+        }, tr('videoConfig.sourceNote')))
+        children.push(h('p', {
+          key: 'footnote',
+          className: 'yiai-imgcfg-footnote',
+        }, tr('videoConfig.footnote')))
+
+        return h('div', { className: 'yiai-imgcfg-body' }, children)
+      }
+
+      if (!open) return null
+
+      const isLoading = loading || (!data && !loadError)
+      const content = isLoading
+        ? h('div', { className: 'yiai-imgcfg-body' },
+          h('div', {
+            className: 'yiai-imgcfg-loading',
+            role: 'status',
+          }, tr('videoConfig.loading')),
+        )
+        : loadError
+          ? h('div', { className: 'yiai-imgcfg-body' },
+            h('p', {
+              className: 'yiai-imgcfg-note yiai-imgcfg-error',
+              role: 'alert',
+            }, loadError),
+            h('div', null,
+              h('button', {
+                type: 'button',
+                className: 'yiai-imgcfg-link',
+                onClick: () => {
+                  dialogRef.current?.focus()
+                  void load()
+                },
+              }, tr('videoConfig.retry')),
+            ),
+          )
+          : renderForm()
+
+      return h(Fragment, null,
+        h('style', null, CSS),
+        h('div', {
+          className: 'yiai-imgcfg-overlay',
+          onPointerDown: (event) => {
+            if (event.target === event.currentTarget && !saving) closeDialog()
+          },
+        },
+        h('section', {
+          ref: dialogRef,
+          className: 'yiai-imgcfg-modal',
+          role: 'dialog',
+          'aria-modal': true,
+          'aria-labelledby': headingId,
+          'aria-describedby': subtitleId,
+          'aria-busy': isLoading || saving,
+          tabIndex: -1,
+        },
+        h('div', { className: 'yiai-imgcfg-head' },
+          h('div', { className: 'yiai-imgcfg-headtext' },
+            h('h2', { id: headingId, className: 'yiai-imgcfg-title' }, tr('videoConfig.title')),
+            h('p', { id: subtitleId, className: 'yiai-imgcfg-subtitle' }, tr('videoConfig.subtitle')),
+          ),
+          h('button', {
+            type: 'button',
+            className: 'yiai-imgcfg-close',
+            'aria-label': tr('videoConfig.close'),
+            disabled: saving,
+            onClick: closeDialog,
+          }, '×'),
+        ),
+        h('div', { className: 'yiai-imgcfg-scroll' }, content),
+        saveError || saved
+          ? h('div', { id: feedbackId, className: 'yiai-imgcfg-feedback' },
+            saveError
+              ? h('p', {
+                className: 'yiai-imgcfg-note yiai-imgcfg-error',
+                role: 'alert',
+              }, saveError)
+              : null,
+            saved
+              ? h('p', {
+                className: 'yiai-imgcfg-note yiai-imgcfg-success',
+                role: 'status',
+              }, tr('videoConfig.saved'))
+              : null,
+          )
+          : null,
+        data && form
+          ? h('div', { className: 'yiai-imgcfg-actions' },
+            h('button', {
+              type: 'button',
+              className: 'yiai-imgcfg-cancel',
+              disabled: saving,
+              onClick: closeDialog,
+            }, tr('videoConfig.cancel')),
+            h('button', {
+              type: 'button',
+              className: 'yiai-imgcfg-save',
+              'aria-disabled': saving || undefined,
+              onClick: () => { void save() },
+            }, saving ? tr('videoConfig.saving') : tr('videoConfig.save')),
+          )
+          : null,
+        ),
+        ),
+      )
+    }
+
     return {
       inject: ['slots', 'locale'],
       apply(ctx) {
-        const store = createOpenStore()
-        ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'yiai-tools: image config dictionaries')
+        const imageStore = createOpenStore()
+        const videoStore = createOpenStore()
+        ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'yiai-tools: config dictionaries')
         ctx.slots.inject('conversation.input.left', () => ctx.slots.register({
           name: 'conversation.input.left',
           id: 'yiai-tools-settings',
           order: 20,
           locale: NS,
-          inject: () => ({ store }),
+          inject: () => ({ store: imageStore }),
         }, ImageSettingsTrigger))
+        ctx.slots.inject('conversation.input.left', () => ctx.slots.register({
+          name: 'conversation.input.left',
+          id: 'yiai-tools-video-settings',
+          order: 21,
+          locale: NS,
+          inject: () => ({ store: videoStore }),
+        }, VideoSettingsTrigger))
         ctx.slots.inject('shell.overlay', () => ctx.slots.register({
           name: 'shell.overlay',
           id: 'yiai-tools-settings-dialog',
           locale: NS,
-          inject: () => ({ store }),
+          inject: () => ({ store: imageStore }),
         }, ImageSettingsDialog))
+        ctx.slots.inject('shell.overlay', () => ctx.slots.register({
+          name: 'shell.overlay',
+          id: 'yiai-tools-video-settings-dialog',
+          locale: NS,
+          inject: () => ({ store: videoStore }),
+        }, VideoSettingsDialog))
       },
     }
   },

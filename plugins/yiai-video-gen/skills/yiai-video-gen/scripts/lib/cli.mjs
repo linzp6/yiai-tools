@@ -211,9 +211,9 @@ function buildHelp() {
     '  --prompt <text>            提示词；MiniMax 需要，Seedance/HappyHorse 可与图片二选一',
     '  --model <id>               指定模型；省略时使用视频默认模型',
     '  --provider <id>            仅自定义别名时显式指定：seedance、minimax、happyhorse',
-    '  --duration <秒>            时长；未指定时使用 provider 默认值',
-    '  --resolution <值>          分辨率；未指定时使用 provider 默认值',
-    '  --aspect <比例>            比例，例如 16:9、9:16；不指定则交给上游默认值',
+    '  --duration <秒>            时长；未指定时使用视频配置默认或插件默认；Seedance 2.x 支持 -1（自动）',
+    '  --resolution <值>          分辨率；未指定时使用视频配置默认或插件默认',
+    '  --aspect <比例>            比例；MiniMax H3 纯文本必填且不能为 adaptive；Seedance 默认 adaptive',
     '  --first-frame <path|url>   首帧图片，最多一张',
     '  --last-frame <path|url>    尾帧图片，最多一张（HappyHorse 暂不支持）',
     '  --reference-image <path|url> 参考图，可重复；最多 9 张',
@@ -227,9 +227,17 @@ function buildHelp() {
     '  - MiniMax: minimax-h3、minimax-h3-max、MiniMax-Hailuo-* 等',
     '  - HappyHorse: happyhorse-*-t2v / i2v / r2v（video-edit 暂不支持）',
     '',
-    '默认参数：',
-    '  - Seedance 5 秒 / 720p；HappyHorse 5 秒 / 720P；MiniMax H3 5 秒 / 2K；MiniMax Hailuo 6 秒 / 768P',
-    '  - 显式提供 --duration / --resolution 时会覆盖上述默认值',
+    '默认参数（最终以视频配置及模型约束为准）：',
+    '  - Seedance 5 秒 / 720p / adaptive；HappyHorse 5 秒 / 720P',
+    '  - MiniMax H3 系列没有安全的插件默认：时长、分辨率必填，纯文本还必须传具体比例；',
+    '    请先确认参数并在 DSH 视频配置保存默认，或在命令里显式传 --duration / --resolution / --aspect',
+    '  - MiniMax H3 建议 5 秒；H3 基础版分辨率 768P/2K，Max/Highspeed/Lite 为 480P/768P；Hailuo 6 秒 / 768P',
+    '  - 显式提供 --duration / --resolution / --aspect 时覆盖视频配置默认与插件默认',
+    '',
+    '官方参数说明：',
+    '  - Seedance: https://ark.volcengine.com/region:cn-beijing/docs/create-video-generation-task-api',
+    '  - MiniMax: https://platform.minimax.cn/docs/api-reference/video-generation-v2-create',
+    '  - MiniMax 指南: https://platform.minimax.cn/docs/guides/video-generation',
     '',
     '安全说明：',
     '  - 创建视频任务会扣费；CLI 不会自动重发可能已发出的创建请求。',
@@ -372,6 +380,18 @@ async function handleGetConfig(ctx) {
   ctx.io.out(`共享配置: ${settings.imageConfigPath}`)
   ctx.io.out(`视频配置: ${settings.videoConfigPath}`)
   ctx.io.out(`视频默认模型: ${settings.defaultModel || '未选择'}`)
+  const savedDefaults = settings.defaultModel
+    ? settings.videoGenerationDefaults?.[settings.defaultModel]
+    : null
+  if (savedDefaults && Object.keys(savedDefaults).length > 0) {
+    const parts = []
+    if (savedDefaults.duration !== undefined) parts.push(`时长 ${savedDefaults.duration} 秒`)
+    if (savedDefaults.resolution !== undefined) parts.push(`分辨率 ${savedDefaults.resolution}`)
+    if (savedDefaults.aspect !== undefined) parts.push(`比例 ${savedDefaults.aspect}`)
+    ctx.io.out(`视频默认参数（来自视频配置）: ${parts.join(' / ')}`)
+  } else if (settings.defaultModel) {
+    ctx.io.out('视频默认参数: 未保存（DSH 可在“视频配置”中设置；其他智能体生成前需确认模型必填参数）')
+  }
   if (!settings.base) ctx.io.out('提示: 使用 --set-base-url <url> 配置共享网关地址。')
   if (!settings.apiKey) ctx.io.out('提示: 使用 --set-key <key> 配置共享 API Key。')
   if (!settings.defaultModel) ctx.io.out('提示: 使用 --list-models 查看候选，再使用 --choose-model <模型 ID> 选择视频默认模型。')
@@ -579,6 +599,7 @@ async function buildGenerationContext(ctx, parsed) {
     cwd: ctx.cwd,
   })
   const prompt = parsed.prompt === undefined ? '' : String(parsed.prompt).trim()
+  const modelDefaults = settings.videoGenerationDefaults?.[model]
   const plan = buildProviderRequest({
     provider,
     model,
@@ -587,6 +608,7 @@ async function buildGenerationContext(ctx, parsed) {
     resolution: parsed.resolution,
     aspect: parsed.aspect,
     media,
+    modelDefaults,
   })
   return { settings, model, provider, media, prompt, plan }
 }
@@ -601,7 +623,16 @@ function printDryRun(ctx, context) {
   ctx.io.out(`Model: ${model}`)
   ctx.io.out(`Create endpoint: ${endpoint}`)
   ctx.io.out(`Effective parameters: duration=${plan.effective.duration}，resolution=${plan.effective.resolution}，aspect=${plan.effective.aspect || '未指定'}`)
-  ctx.io.out(`未指定时的 provider 默认值: ${providerDefaultSummary(plan.provider.id, model)}`)
+  const sourceLabel = { flag: '命令行', config: '视频配置默认', default: '插件默认', rule: '按官方规则' }
+  const sourceText = Object.entries(plan.sources || {})
+    .map(([key, source]) => `${key}=${sourceLabel[source] || source}`)
+    .join('，')
+  if (sourceText) ctx.io.out(`参数来源: ${sourceText}`)
+  ctx.io.out(`未指定时的插件默认值: ${providerDefaultSummary(plan.provider.id, model)}`)
+  if (plan.modelSpec?.requiredForRequest?.length) {
+    ctx.io.out(`模型必填项: ${plan.modelSpec.requiredForRequest.join('、')}`)
+  }
+  if (plan.modelSpec?.docs?.url) ctx.io.out(`官方参数说明: ${plan.modelSpec.docs.url}`)
   const headerNote = plan.provider.id === 'happyhorse'
     ? 'Authorization: Bearer <已省略>，Content-Type: application/json，X-DashScope-Async: enable'
     : 'Authorization: Bearer <已省略>，Content-Type: application/json'

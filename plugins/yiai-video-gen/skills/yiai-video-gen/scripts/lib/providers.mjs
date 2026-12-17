@@ -1,5 +1,11 @@
 import { MAX_REFERENCE_IMAGES } from './constants.mjs'
-import { CliError, hasWhiteSpace, isSafeValue } from './util.mjs'
+import {
+  getVideoModelSpec,
+  normalizeAspectValue,
+  normalizeDurationValue,
+  normalizeResolutionValue,
+} from './model-specs.mjs'
+import { CliError } from './util.mjs'
 
 export const PROVIDERS = {
   seedance: {
@@ -92,46 +98,35 @@ export function resolveProvider(model, override) {
   return PROVIDERS[detected]
 }
 
-function providerDefaults(provider, model) {
-  const id = lower(model)
-  if (provider === 'seedance') return { duration: 5, resolution: '720p' }
-  if (provider === 'happyhorse') return { duration: 5, resolution: '720P' }
-  if (id.includes('hailuo')) return { duration: 6, resolution: '768P' }
-  return { duration: 5, resolution: '2K' }
+function resolveField(spec, fieldName, raw, stored) {
+  const field = spec.fields[fieldName]
+  let value = null
+  let source = null
+  if (raw !== undefined && raw !== null && raw !== '') {
+    value = fieldName === 'duration'
+      ? normalizeDurationValue(field, raw)
+      : fieldName === 'resolution'
+        ? normalizeResolutionValue(field, raw)
+        : normalizeAspectValue(field, raw)
+    source = 'flag'
+  } else if (stored !== undefined && stored !== null && stored !== '') {
+    value = fieldName === 'duration'
+      ? normalizeDurationValue(field, stored)
+      : fieldName === 'resolution'
+        ? normalizeResolutionValue(field, stored)
+        : normalizeAspectValue(field, stored)
+    source = 'config'
+  } else if (field.default !== null && field.default !== undefined) {
+    value = field.default
+    source = 'default'
+  }
+  return { value, source, field }
 }
 
-function normalizeDuration(raw, fallback) {
-  if (raw === undefined || raw === null || raw === '') return fallback
-  const text = String(raw).trim()
-  if (!/^\d+$/.test(text)) {
-    throw new CliError('--duration 必须是整数秒，例如 5 或 10。', { code: 'invalid_duration' })
-  }
-  const seconds = Number(text)
-  if (!Number.isSafeInteger(seconds) || seconds < 1 || seconds > 600) {
-    throw new CliError('--duration 必须在 1 到 600 秒之间。', { code: 'invalid_duration' })
-  }
-  return seconds
-}
-
-function normalizeResolution(raw, fallback, provider) {
-  const value = raw === undefined || raw === null || raw === ''
-    ? fallback
-    : String(raw).trim()
-  if (!isSafeValue(value, { maxLength: 32 }) || hasWhiteSpace(value)) {
-    throw new CliError('--resolution 的取值不合法。', { code: 'invalid_resolution' })
-  }
-  return provider === 'seedance' ? value.toLowerCase() : value.toUpperCase()
-}
-
-function normalizeAspect(raw) {
-  if (raw === undefined || raw === null || raw === '') return null
-  const value = String(raw).trim()
-  if (!isSafeValue(value, { maxLength: 20 }) || hasWhiteSpace(value)) {
-    throw new CliError('--aspect 的取值不合法，例如 16:9、9:16 或 adaptive。', {
-      code: 'invalid_aspect',
-    })
-  }
-  return value
+function countMediaRoles(media) {
+  const counts = { first_frame: 0, last_frame: 0, reference_image: 0 }
+  for (const item of media) counts[item.role] += 1
+  return counts
 }
 
 function normalizePrompt(raw) {
@@ -166,9 +161,8 @@ function normalizeMedia(rawMedia) {
   })
 }
 
-function validateMedia(provider, model, media, prompt) {
-  const counts = { first_frame: 0, last_frame: 0, reference_image: 0 }
-  for (const item of media) counts[item.role] += 1
+function validateMedia(provider, model, media, prompt, spec) {
+  const counts = countMediaRoles(media)
   if (counts.first_frame > 1) {
     throw new CliError('最多只能提供 1 张首帧图片。', { code: 'too_many_first_frames' })
   }
@@ -181,7 +175,19 @@ function validateMedia(provider, model, media, prompt) {
   if (provider === 'minimax' && !prompt) {
     throw new CliError('MiniMax 视频需要 --prompt，不能只提供图片。', { code: 'missing_prompt' })
   }
-  if (provider === 'minimax') return
+  if (provider === 'minimax') {
+    if (counts.reference_image > 0 && (counts.first_frame > 0 || counts.last_frame > 0)) {
+      throw new CliError('MiniMax 不能混用参考图（--reference-image）与首帧/尾帧（--first-frame/--last-frame）。', {
+        code: 'unsupported_video_input',
+      })
+    }
+    if (spec?.familyKey === 'minimax-h3-max' && counts.last_frame > 0 && counts.first_frame === 0) {
+      throw new CliError('MiniMax H3 Max 使用尾帧（--last-frame）时必须同时提供首帧（--first-frame）。', {
+        code: 'unsupported_video_input',
+      })
+    }
+    return
+  }
 
   if (provider === 'seedance') {
     if (!prompt && media.length === 0) {
@@ -236,16 +242,69 @@ export function buildProviderRequest({
   resolution: rawResolution,
   aspect: rawAspect,
   media: rawMedia,
+  modelDefaults = {},
 }) {
   const info = typeof provider === 'string' ? PROVIDERS[provider] : provider
   if (!info) throw new CliError('未指定视频 provider。', { code: 'invalid_video_provider' })
+  const spec = getVideoModelSpec(info.id, model)
+  if (!spec) throw new CliError('无法识别该视频模型的参数说明。', { code: 'invalid_video_model' })
   const prompt = normalizePrompt(rawPrompt)
+  if (spec.promptMaxLength && prompt.length > spec.promptMaxLength) {
+    throw new CliError(`该模型的 --prompt 最长 ${spec.promptMaxLength} 个字符。`, {
+      code: 'invalid_prompt',
+    })
+  }
   const media = normalizeMedia(rawMedia)
-  validateMedia(info.id, model, media, prompt)
-  const defaults = providerDefaults(info.id, model)
-  const duration = normalizeDuration(rawDuration, defaults.duration)
-  const resolution = normalizeResolution(rawResolution, defaults.resolution, info.id)
-  const aspect = normalizeAspect(rawAspect)
+  validateMedia(info.id, model, media, prompt, spec)
+  const stored = modelDefaults && typeof modelDefaults === 'object' ? modelDefaults : {}
+  const duration = resolveField(spec, 'duration', rawDuration, stored.duration)
+  const resolution = resolveField(spec, 'resolution', rawResolution, stored.resolution)
+  const aspect = resolveField(spec, 'aspect', rawAspect, stored.aspect)
+
+  if (duration.source === null && spec.fields.duration.required) {
+    throw new CliError('该模型需要显式指定时长：请传 --duration <秒>，或在 DSH 视频配置中保存默认时长。', {
+      code: 'missing_video_param',
+    })
+  }
+  if (resolution.source === null && spec.fields.resolution.required) {
+    throw new CliError('该模型需要显式指定分辨率：请传 --resolution <值>，或在 DSH 视频配置中保存默认分辨率。', {
+      code: 'missing_video_param',
+    })
+  }
+
+  if (info.id === 'minimax' && spec.familyKey.startsWith('minimax-h3')) {
+    const counts = countMediaRoles(media)
+    const concrete = spec.fields.aspect.options.filter((value) => value !== 'adaptive')
+    if (counts.first_frame > 0 || counts.last_frame > 0) {
+      aspect.value = 'adaptive'
+      aspect.source = 'rule'
+    } else if (counts.reference_image > 0) {
+      if (spec.familyKey === 'minimax-h3-lite' && (aspect.value === null || aspect.value === 'adaptive')) {
+        throw new CliError(`MiniMax H3 Lite 参考生视频（r2va）不支持 adaptive，请指定具体比例：${concrete.join('、')}。`, {
+          code: 'missing_aspect_ratio',
+        })
+      }
+      if (aspect.value === null) {
+        aspect.value = 'adaptive'
+        aspect.source = 'rule'
+      }
+    } else if (aspect.value === null || aspect.value === 'adaptive') {
+      throw new CliError(`MiniMax H3 纯文本（t2va）必须显式指定具体宽高比，不能使用 adaptive。可选：${concrete.join('、')}。请传 --aspect，或在 DSH 视频配置中保存默认比例。`, {
+        code: 'missing_aspect_ratio',
+      })
+    }
+  }
+
+  const effective = {
+    duration: duration.value,
+    resolution: resolution.value,
+    aspect: aspect.value,
+  }
+  const sources = {
+    duration: duration.source,
+    resolution: resolution.source,
+    aspect: aspect.source,
+  }
 
   if (info.id === 'seedance') {
     const content = []
@@ -253,9 +312,9 @@ export function buildProviderRequest({
     for (const item of media) {
       content.push({ type: 'image_url', image_url: { url: item.url }, role: item.role })
     }
-    const body = { model, content, duration, resolution }
-    if (aspect) body.ratio = aspect
-    return { provider: info, path: info.createPath, body, effective: { duration, resolution, aspect } }
+    const body = { model, content, duration: effective.duration, resolution: effective.resolution }
+    if (effective.aspect) body.ratio = effective.aspect
+    return { provider: info, path: info.createPath, body, effective, sources, modelSpec: spec }
   }
 
   if (info.id === 'minimax') {
@@ -263,22 +322,24 @@ export function buildProviderRequest({
     for (const item of media) {
       content.push({ type: 'image_url', image_url: { url: item.url }, role: item.role })
     }
-    const body = { model, content, duration, resolution }
-    if (aspect) body.ratio = aspect
-    return { provider: info, path: info.createPath, body, effective: { duration, resolution, aspect } }
+    const body = { model, content, duration: effective.duration, resolution: effective.resolution }
+    if (effective.aspect) body.ratio = effective.aspect
+    return { provider: info, path: info.createPath, body, effective, sources, modelSpec: spec }
   }
 
   const input = prompt ? { prompt } : {}
   if (media.length > 0) {
     input.media = media.map((item) => ({ type: item.role, url: item.url }))
   }
-  const parameters = { duration, resolution }
-  if (aspect) parameters.ratio = aspect
+  const parameters = { duration: effective.duration, resolution: effective.resolution }
+  if (effective.aspect) parameters.ratio = effective.aspect
   return {
     provider: info,
     path: info.createPath,
     body: { model, input, parameters },
-    effective: { duration, resolution, aspect },
+    effective,
+    sources,
+    modelSpec: spec,
   }
 }
 
@@ -385,6 +446,14 @@ export function parseTaskState(provider, body) {
 }
 
 export function providerDefaultSummary(provider, model) {
-  const defaults = providerDefaults(provider, model)
-  return `默认 ${defaults.duration} 秒 / ${defaults.resolution}`
+  const spec = getVideoModelSpec(provider, model)
+  if (!spec) return ''
+  const parts = []
+  if (spec.fields.duration.default !== null) parts.push(`时长 ${spec.fields.duration.default} 秒`)
+  if (spec.fields.resolution.default !== null) parts.push(`分辨率 ${spec.fields.resolution.default}`)
+  if (spec.fields.aspect.default !== null) parts.push(`比例 ${spec.fields.aspect.default}`)
+  if (parts.length === 0) {
+    return '必填参数无插件默认；请显式传入或使用 DSH 视频配置。'
+  }
+  return parts.join(' / ')
 }
