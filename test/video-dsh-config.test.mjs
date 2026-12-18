@@ -139,6 +139,38 @@ test('DSH video config state reports model specs, saved defaults and never expos
   }
 })
 
+test('DSH video config state re-reads /v1/models on every refresh request', async () => {
+  const root = await makeTempDir()
+  let visible = [{ id: MINIMAX }]
+  const modelServer = await startServer((req, res) => {
+    if (req.method === 'GET' && req.url === '/v1/models') {
+      sendJson(res, 200, { data: visible })
+      return
+    }
+    sendJson(res, 404, { error: { message: 'not found' } })
+  })
+  try {
+    const options = {
+      env: cleanEnv({
+        YIAI_IMAGE_BASE_URL: modelServer.baseUrl,
+        YIAI_IMAGE_API_KEY: API_KEY,
+        YIAI_IMAGE_CONFIG_DIR: path.join(root, 'state'),
+      }),
+      cwd: root,
+      homeDir: root,
+    }
+    let state = await getVideoConfigState(options)
+    assert.deepEqual(state.models.map((model) => model.id), [MINIMAX])
+    visible = [{ id: SEEDANCE }]
+    state = await getVideoConfigState(options)
+    assert.deepEqual(state.models.map((model) => model.id), [SEEDANCE])
+    assert.equal(modelServer.requests.length, 2)
+  } finally {
+    await modelServer.close()
+    await removeTempDir(root)
+  }
+})
+
 test('video config state preserves defaults that are unsupported or not in the visible list', async () => {
   const root = await makeTempDir()
   let visible = [{ id: MINIMAX }]

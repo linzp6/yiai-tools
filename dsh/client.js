@@ -11,6 +11,9 @@ window.__ModuleLoader__.load({
 
     const zh = {
       'imageConfig.button': '生图配置',
+      'imageConfig.refreshModels': '拉取最新模型',
+      'imageConfig.refreshing': '拉取中…',
+      'imageConfig.refreshFailed': '拉取模型失败：{message}',
       'imageConfig.title': '默认生图配置',
       'imageConfig.subtitle': '用于之后的新生成；改图保持自己的参数，不自动套用。',
       'imageConfig.close': '关闭',
@@ -51,6 +54,9 @@ window.__ModuleLoader__.load({
       'imageConfig.reopenToRetry': '关闭后重新打开即可重新读取模型列表。',
       'imageConfig.profileGeneric': '通用',
       'videoConfig.button': '视频配置',
+      'videoConfig.refreshModels': '拉取最新模型',
+      'videoConfig.refreshing': '拉取中…',
+      'videoConfig.refreshFailed': '拉取模型失败：{message}',
       'videoConfig.title': '默认视频配置',
       'videoConfig.subtitle': '用于之后的新视频生成；只保存默认项，不会发起生成或扣费。',
       'videoConfig.close': '关闭',
@@ -115,6 +121,9 @@ window.__ModuleLoader__.load({
 
     const en = {
       'imageConfig.button': 'Image settings',
+      'imageConfig.refreshModels': 'Fetch latest models',
+      'imageConfig.refreshing': 'Fetching…',
+      'imageConfig.refreshFailed': 'Failed to fetch models: {message}',
       'imageConfig.title': 'Default image settings',
       'imageConfig.subtitle': 'Applies to new generations; image edits keep their own parameters.',
       'imageConfig.close': 'Close',
@@ -155,6 +164,9 @@ window.__ModuleLoader__.load({
       'imageConfig.reopenToRetry': 'Close and reopen this dialog to reload the model list.',
       'imageConfig.profileGeneric': 'Generic',
       'videoConfig.button': 'Video settings',
+      'videoConfig.refreshModels': 'Fetch latest models',
+      'videoConfig.refreshing': 'Fetching…',
+      'videoConfig.refreshFailed': 'Failed to fetch models: {message}',
       'videoConfig.title': 'Default video settings',
       'videoConfig.subtitle': 'Applies to new video generations; saving only stores defaults and never starts a generation or incurs charges.',
       'videoConfig.close': 'Close',
@@ -344,6 +356,22 @@ window.__ModuleLoader__.load({
   line-height: 16px;
   color: var(--dsw-alias-label-secondary);
 }
+.yiai-imgcfg-controlrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.yiai-imgcfg-controlrow select {
+  flex: 1 1 160px;
+  width: auto;
+  min-width: 0;
+}
+.yiai-imgcfg-controlrow .yiai-imgcfg-link {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
 .yiai-imgcfg-field select,
 .yiai-imgcfg-field input[type="text"],
 .yiai-imgcfg-field input[type="number"] {
@@ -404,6 +432,14 @@ window.__ModuleLoader__.load({
   color: var(--dsw-alias-label-tertiary);
   text-decoration: none;
   cursor: default;
+}
+.yiai-imgcfg-link[aria-disabled="true"] {
+  color: var(--dsw-alias-label-tertiary);
+  text-decoration: none;
+  cursor: default;
+}
+.yiai-imgcfg-link[aria-disabled="true"]:hover {
+  color: var(--dsw-alias-label-tertiary);
 }
 .yiai-imgcfg-loading {
   padding: 4px 0;
@@ -599,12 +635,6 @@ window.__ModuleLoader__.load({
       return tr('imageConfig.modelListFailed', { message: data.modelError })
     }
 
-    function isMissingCredentialError(data) {
-      return data?.modelErrorCode === 'missing_credentials'
-        || data?.modelErrorCode === 'missing_base_url'
-        || data?.modelErrorCode === 'missing_api_key'
-    }
-
     function createOpenStore() {
       let open = false
       const listeners = new Set()
@@ -673,19 +703,27 @@ window.__ModuleLoader__.load({
       const [saveError, setSaveError] = useState(null)
       const [saving, setSaving] = useState(false)
       const [saved, setSaved] = useState(false)
+      const [refreshing, setRefreshing] = useState(false)
+      const [refreshError, setRefreshError] = useState(null)
       const abortRef = useRef(null)
+      const refreshAbortRef = useRef(null)
       const dialogRef = useRef(null)
       const draftsRef = useRef({})
       const headingId = useId()
       const subtitleId = useId()
       const feedbackId = useId()
+      const modelId = useId()
 
       async function load() {
         abortRef.current?.abort()
+        refreshAbortRef.current?.abort()
+        refreshAbortRef.current = null
         const controller = new AbortController()
         abortRef.current = controller
         draftsRef.current = {}
         setLoading(true)
+        setRefreshing(false)
+        setRefreshError(null)
         setLoadError(null)
         setSaveError(null)
         setSaved(false)
@@ -731,12 +769,80 @@ window.__ModuleLoader__.load({
         }
       }
 
+      async function refreshModels() {
+        if (saving || loading || refreshing) return
+        refreshAbortRef.current?.abort()
+        const controller = new AbortController()
+        refreshAbortRef.current = controller
+        setRefreshing(true)
+        setRefreshError(null)
+        try {
+          const response = await fetch(CONFIG_ROUTE, {
+            signal: controller.signal,
+            cache: 'no-store',
+            headers: { accept: 'application/json' },
+          })
+          let body = null
+          try {
+            body = await response.json()
+          } catch {
+            body = null
+          }
+          if (response.status === 401 || response.status === 403) {
+            throw new Error(tr('imageConfig.sessionUnauthorized'))
+          }
+          if (!response.ok) {
+            const detail = body && typeof body.error === 'string' && body.error
+              ? body.error
+              : tr('imageConfig.requestFailed', { status: response.status })
+            throw new Error(detail)
+          }
+          if (!body || typeof body !== 'object') {
+            throw new Error(tr('imageConfig.invalidResponse'))
+          }
+          if (body.modelError) {
+            throw new Error(localModelError(body, tr) || String(body.modelError))
+          }
+          const nextModels = asArray(body.models).map((model) => ({ ...model }))
+          const selectedModel = form?.model
+          if (selectedModel && !nextModels.some((model) => model.id === selectedModel)) {
+            const existing = modelOptionsFor(data).find((model) => model.id === selectedModel)
+            if (existing) nextModels.push({ ...existing, notInList: true })
+          }
+          setData((current) => {
+            if (!current) return { ...body, models: nextModels }
+            return {
+              ...current,
+              models: nextModels,
+              modelError: body.modelError,
+              modelErrorCode: body.modelErrorCode,
+              modelWarning: body.modelWarning,
+              hasBase: body.hasBase,
+              hasApiKey: body.hasApiKey,
+            }
+          })
+        } catch (error) {
+          if (error?.name !== 'AbortError') {
+            setRefreshError(tr('imageConfig.refreshFailed', {
+              message: error?.message || String(error),
+            }))
+          }
+        } finally {
+          if (refreshAbortRef.current === controller) {
+            refreshAbortRef.current = null
+            setRefreshing(false)
+          }
+        }
+      }
+
       useEffect(() => {
         if (!open) return undefined
         void load()
         return () => {
           abortRef.current?.abort()
           abortRef.current = null
+          refreshAbortRef.current?.abort()
+          refreshAbortRef.current = null
         }
       }, [open])
 
@@ -797,7 +903,11 @@ window.__ModuleLoader__.load({
         if (saving) return
         abortRef.current?.abort()
         abortRef.current = null
+        refreshAbortRef.current?.abort()
+        refreshAbortRef.current = null
         setLoading(false)
+        setRefreshing(false)
+        setRefreshError(null)
         setData(null)
         setForm(null)
         setLoadError(null)
@@ -877,7 +987,7 @@ window.__ModuleLoader__.load({
       }
 
       async function save() {
-        if (!data || !form || saving) return
+        if (!data || !form || saving || refreshing) return
         if (!form.model) {
           setSaveError(tr('imageConfig.invalidResponse'))
           return
@@ -986,33 +1096,47 @@ window.__ModuleLoader__.load({
         ])
         const allowsRatio = Boolean(profile.supportsAspect && profile.supportsResolution)
         const modelError = localModelError(data, tr)
-        const showNoModels = !modelError && asArray(data.models).length === 0
-        const disabled = saving || loading
+        const showNoModels = !modelError && (Boolean(data.modelWarning) || asArray(data.models).length === 0)
+        const disabled = saving || loading || refreshing
         return h('div', { className: 'yiai-imgcfg-body' },
-          h('label', { className: 'yiai-imgcfg-field' },
-            h('span', { className: 'yiai-imgcfg-label' }, tr('imageConfig.model')),
-            h('select', {
-              value: form.model,
-              disabled,
-              onChange: handleModelChange,
-            }, modelOptions.map((model) => h('option', {
-              key: model.id,
-              value: model.id,
-            }, modelOptionLabel(model, tr)))),
+          h('div', { className: 'yiai-imgcfg-field' },
+            h('label', {
+              className: 'yiai-imgcfg-label',
+              htmlFor: modelId,
+            }, tr('imageConfig.model')),
+            h('div', { className: 'yiai-imgcfg-controlrow' },
+              h('select', {
+                id: modelId,
+                value: form.model,
+                disabled,
+                onChange: handleModelChange,
+              }, modelOptions.map((model) => h('option', {
+                key: model.id,
+                value: model.id,
+              }, modelOptionLabel(model, tr)))),
+              h('button', {
+                type: 'button',
+                className: 'yiai-imgcfg-link',
+                'aria-disabled': refreshing || undefined,
+                disabled: loading || saving || undefined,
+                onClick: () => { void refreshModels() },
+              }, refreshing ? tr('imageConfig.refreshing') : tr('imageConfig.refreshModels')),
+            ),
+            refreshError
+              ? h('p', {
+                className: 'yiai-imgcfg-note yiai-imgcfg-error',
+                role: 'alert',
+              }, refreshError)
+              : null,
           ),
           data.defaultModelSource === 'default'
             ? h('p', { className: 'yiai-imgcfg-note' }, tr('imageConfig.modelNotChosen'))
             : null,
           modelError
-            ? h(Fragment, null,
-              h('p', {
-                className: 'yiai-imgcfg-note yiai-imgcfg-error',
-                role: 'alert',
-              }, modelError),
-              !isMissingCredentialError(data)
-                ? h('p', { className: 'yiai-imgcfg-note' }, tr('imageConfig.reopenToRetry'))
-                : null,
-            )
+            ? h('p', {
+              className: 'yiai-imgcfg-note yiai-imgcfg-error',
+              role: 'alert',
+            }, modelError)
             : showNoModels
               ? h('p', { className: 'yiai-imgcfg-note yiai-imgcfg-warning' }, tr('imageConfig.noImageModels'))
               : null,
@@ -1130,7 +1254,6 @@ window.__ModuleLoader__.load({
               )
               : null,
           ),
-          h('p', { className: 'yiai-imgcfg-footnote' }, tr('imageConfig.footnote')),
         )
       }
 
@@ -1178,7 +1301,7 @@ window.__ModuleLoader__.load({
           'aria-modal': true,
           'aria-labelledby': headingId,
           'aria-describedby': subtitleId,
-          'aria-busy': isLoading || saving,
+          'aria-busy': isLoading || saving || refreshing,
           tabIndex: -1,
         },
         h('div', { className: 'yiai-imgcfg-head' },
@@ -1222,7 +1345,8 @@ window.__ModuleLoader__.load({
             h('button', {
               type: 'button',
               className: 'yiai-imgcfg-save',
-              'aria-disabled': saving || undefined,
+              'aria-disabled': saving || refreshing || undefined,
+              disabled: refreshing || undefined,
               onClick: () => { void save() },
             }, saving ? tr('imageConfig.saving') : tr('imageConfig.save')),
           )
@@ -1385,19 +1509,27 @@ window.__ModuleLoader__.load({
       const [saveError, setSaveError] = useState(null)
       const [saving, setSaving] = useState(false)
       const [saved, setSaved] = useState(false)
+      const [refreshing, setRefreshing] = useState(false)
+      const [refreshError, setRefreshError] = useState(null)
       const abortRef = useRef(null)
+      const refreshAbortRef = useRef(null)
       const dialogRef = useRef(null)
       const draftsRef = useRef({})
       const headingId = useId()
       const subtitleId = useId()
       const feedbackId = useId()
+      const modelId = useId()
 
       async function load() {
         abortRef.current?.abort()
+        refreshAbortRef.current?.abort()
+        refreshAbortRef.current = null
         const controller = new AbortController()
         abortRef.current = controller
         draftsRef.current = {}
         setLoading(true)
+        setRefreshing(false)
+        setRefreshError(null)
         setLoadError(null)
         setSaveError(null)
         setSaved(false)
@@ -1443,12 +1575,80 @@ window.__ModuleLoader__.load({
         }
       }
 
+      async function refreshModels() {
+        if (saving || loading || refreshing) return
+        refreshAbortRef.current?.abort()
+        const controller = new AbortController()
+        refreshAbortRef.current = controller
+        setRefreshing(true)
+        setRefreshError(null)
+        try {
+          const response = await fetch(VIDEO_CONFIG_ROUTE, {
+            signal: controller.signal,
+            cache: 'no-store',
+            headers: { accept: 'application/json' },
+          })
+          let body = null
+          try {
+            body = await response.json()
+          } catch {
+            body = null
+          }
+          if (response.status === 401 || response.status === 403) {
+            throw new Error(tr('videoConfig.sessionUnauthorized'))
+          }
+          if (!response.ok) {
+            const detail = body && typeof body.error === 'string' && body.error
+              ? body.error
+              : tr('videoConfig.requestFailed', { status: response.status })
+            throw new Error(detail)
+          }
+          if (!body || typeof body !== 'object') {
+            throw new Error(tr('videoConfig.invalidResponse'))
+          }
+          if (body.modelError) {
+            throw new Error(localVideoModelError(body, tr) || String(body.modelError))
+          }
+          const nextModels = asArray(body.models).map((model) => ({ ...model }))
+          const selectedModel = form?.model
+          if (selectedModel && !nextModels.some((model) => model.id === selectedModel)) {
+            const existing = videoModelFor(data, selectedModel)
+            if (existing) nextModels.push({ ...existing, notInList: true })
+          }
+          setData((current) => {
+            if (!current) return { ...body, models: nextModels }
+            return {
+              ...current,
+              models: nextModels,
+              modelError: body.modelError,
+              modelErrorCode: body.modelErrorCode,
+              modelWarning: body.modelWarning,
+              hasBase: body.hasBase,
+              hasApiKey: body.hasApiKey,
+            }
+          })
+        } catch (error) {
+          if (error?.name !== 'AbortError') {
+            setRefreshError(tr('videoConfig.refreshFailed', {
+              message: error?.message || String(error),
+            }))
+          }
+        } finally {
+          if (refreshAbortRef.current === controller) {
+            refreshAbortRef.current = null
+            setRefreshing(false)
+          }
+        }
+      }
+
       useEffect(() => {
         if (!open) return undefined
         void load()
         return () => {
           abortRef.current?.abort()
           abortRef.current = null
+          refreshAbortRef.current?.abort()
+          refreshAbortRef.current = null
         }
       }, [open])
 
@@ -1509,7 +1709,11 @@ window.__ModuleLoader__.load({
         if (saving) return
         abortRef.current?.abort()
         abortRef.current = null
+        refreshAbortRef.current?.abort()
+        refreshAbortRef.current = null
         setLoading(false)
+        setRefreshing(false)
+        setRefreshError(null)
         setData(null)
         setForm(null)
         setLoadError(null)
@@ -1539,7 +1743,7 @@ window.__ModuleLoader__.load({
       }
 
       async function save() {
-        if (!data || !form || saving) return
+        if (!data || !form || saving || refreshing) return
         if (!form.model) {
           setSaveError(tr('videoConfig.modelRequired'))
           return
@@ -1636,25 +1840,42 @@ window.__ModuleLoader__.load({
         const fields = spec?.fields || {}
         const modelError = localVideoModelError(data, tr)
         const showNoModels = !modelError && (Boolean(data.modelWarning) || models.length === 0)
-        const savedDefaults = form.model ? data?.generationDefaults?.[form.model] : null
-        const hasSavedDefaults = Boolean(savedDefaults && typeof savedDefaults === 'object' && Object.keys(savedDefaults).length > 0)
-        const disabled = saving || loading
+        const disabled = saving || loading || refreshing
         const children = []
 
         children.push(
-          h('label', { key: 'model', className: 'yiai-imgcfg-field' },
-            h('span', { className: 'yiai-imgcfg-label' }, tr('videoConfig.model')),
-            h('select', {
-              value: form.model,
-              disabled,
-              onChange: handleModelChange,
-            },
-            h('option', { value: '' }, tr('videoConfig.modelPlaceholder')),
-            models.map((item) => h('option', {
-              key: item.id,
-              value: item.id,
-            }, videoModelLabel(item, tr))),
+          h('div', { key: 'model', className: 'yiai-imgcfg-field' },
+            h('label', {
+              className: 'yiai-imgcfg-label',
+              htmlFor: modelId,
+            }, tr('videoConfig.model')),
+            h('div', { className: 'yiai-imgcfg-controlrow' },
+              h('select', {
+                id: modelId,
+                value: form.model,
+                disabled,
+                onChange: handleModelChange,
+              },
+              h('option', { value: '' }, tr('videoConfig.modelPlaceholder')),
+              models.map((item) => h('option', {
+                key: item.id,
+                value: item.id,
+              }, videoModelLabel(item, tr))),
+              ),
+              h('button', {
+                type: 'button',
+                className: 'yiai-imgcfg-link',
+                'aria-disabled': refreshing || undefined,
+                disabled: loading || saving || undefined,
+                onClick: () => { void refreshModels() },
+              }, refreshing ? tr('videoConfig.refreshing') : tr('videoConfig.refreshModels')),
             ),
+            refreshError
+              ? h('p', {
+                className: 'yiai-imgcfg-note yiai-imgcfg-error',
+                role: 'alert',
+              }, refreshError)
+              : null,
           ),
         )
 
@@ -1671,12 +1892,6 @@ window.__ModuleLoader__.load({
             className: 'yiai-imgcfg-note yiai-imgcfg-error',
             role: 'alert',
           }, modelError))
-          if (!isMissingCredentialError(data)) {
-            children.push(h('p', {
-              key: 'reopen-note',
-              className: 'yiai-imgcfg-note',
-            }, tr('videoConfig.reopenToRetry')))
-          }
         } else if (showNoModels) {
           children.push(h('p', {
             key: 'no-models',
@@ -1692,19 +1907,6 @@ window.__ModuleLoader__.load({
             }, tr('videoConfig.noSpec')))
           }
         } else {
-          if (!hasSavedDefaults) {
-            children.push(h('p', {
-              key: 'unsaved-defaults',
-              className: 'yiai-imgcfg-note yiai-imgcfg-warning',
-            }, tr('videoConfig.unsavedDefaults')))
-          }
-          if (asArray(spec.requiredForDefault).length > 0) {
-            children.push(h('p', {
-              key: 'required-hint',
-              className: 'yiai-imgcfg-note',
-            }, tr('videoConfig.requiredHint')))
-          }
-
           const durationField = fields.duration
           const resolutionField = fields.resolution
           const aspectField = fields.aspect
@@ -1802,44 +2004,7 @@ window.__ModuleLoader__.load({
             ),
           )
 
-          const renderedNotes = new Set()
-          for (const key of asArray(spec.noteKeys)) {
-            const text = videoNoteText(tr, key)
-            if (!text || renderedNotes.has(text)) continue
-            renderedNotes.add(text)
-            children.push(h('p', {
-              key: `note-${key}`,
-              className: 'yiai-imgcfg-note',
-            }, text))
-          }
-          children.push(h('p', {
-            key: 'content-note',
-            className: 'yiai-imgcfg-note',
-          }, tr('videoConfig.contentRequired')))
-          if (spec.docs?.url) {
-            children.push(h('p', {
-              key: 'docs',
-              className: 'yiai-imgcfg-note',
-            }, tr('videoConfig.officialDocs'), ' ',
-            h('a', {
-              className: 'yiai-imgcfg-link yiai-imgcfg-doclink',
-              href: spec.docs.url,
-              target: '_blank',
-              rel: 'noreferrer',
-            }, tr('videoConfig.docsLink'))))
-          }
         }
-
-        children.push(h('p', {
-          key: 'source-note',
-          className: 'yiai-imgcfg-note',
-        }, tr('videoConfig.sourceNote')))
-        children.push(h('p', {
-          key: 'footnote',
-          className: 'yiai-imgcfg-footnote',
-        }, tr('videoConfig.footnote', {
-          path: data.videoConfigPath || '~/.yiai-image-gen/video-config.json',
-        })))
 
         return h('div', { className: 'yiai-imgcfg-body' }, children)
       }
@@ -1888,7 +2053,7 @@ window.__ModuleLoader__.load({
           'aria-modal': true,
           'aria-labelledby': headingId,
           'aria-describedby': subtitleId,
-          'aria-busy': isLoading || saving,
+          'aria-busy': isLoading || saving || refreshing,
           tabIndex: -1,
         },
         h('div', { className: 'yiai-imgcfg-head' },
@@ -1932,7 +2097,8 @@ window.__ModuleLoader__.load({
             h('button', {
               type: 'button',
               className: 'yiai-imgcfg-save',
-              'aria-disabled': saving || undefined,
+              'aria-disabled': saving || refreshing || undefined,
+              disabled: refreshing || undefined,
               onClick: () => { void save() },
             }, saving ? tr('videoConfig.saving') : tr('videoConfig.save')),
           )

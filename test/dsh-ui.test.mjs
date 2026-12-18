@@ -125,6 +125,38 @@ test('DSH image config state reports model candidates and never exposes credenti
   }
 })
 
+test('DSH image config state re-reads /v1/models on every refresh request', async () => {
+  const root = await makeTempDir()
+  let visible = [{ id: 'gpt-image-2' }]
+  const modelServer = await startServer((req, res) => {
+    if (req.method === 'GET' && req.url === '/v1/models') {
+      sendJson(res, 200, { data: visible })
+      return
+    }
+    sendJson(res, 404, { error: { message: 'not found' } })
+  })
+  try {
+    const options = {
+      env: cleanEnv({
+        YIAI_IMAGE_BASE_URL: modelServer.baseUrl,
+        YIAI_IMAGE_API_KEY: API_KEY,
+        YIAI_IMAGE_CONFIG_DIR: path.join(root, 'state'),
+      }),
+      cwd: root,
+      homeDir: root,
+    }
+    let state = await getImageConfigState(options)
+    assert.deepEqual(state.models.map((model) => model.id), ['gpt-image-2'])
+    visible = [{ id: 'gemini-3-pro-image' }]
+    state = await getImageConfigState(options)
+    assert.deepEqual(state.models.map((model) => model.id), ['gemini-3-pro-image'])
+    assert.equal(modelServer.requests.length, 2)
+  } finally {
+    await modelServer.close()
+    await removeTempDir(root)
+  }
+})
+
 test('saving DSH image config validates, persists and clears per-profile defaults', async () => {
   const root = await makeTempDir()
   try {
