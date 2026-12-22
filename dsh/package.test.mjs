@@ -42,7 +42,7 @@ test('the package publishes both DSH entry files, both skills and the icon', asy
     'dsh/',
     'locale/',
     'plugins/yiai-image-gen/skills/',
-    'plugins/yiai-image-gen/assets/plugin-icon.svg',
+    'plugins/yiai-image-gen/assets/plugin-icon.png',
     'plugins/yiai-video-gen/skills/',
     'README.md',
     'LICENSE',
@@ -158,13 +158,17 @@ test('the DSH client stays free of host client imports and literal colors', asyn
   assert.doesNotMatch(client, /\bhsla?\(/)
 })
 
-test('the icon is a small SVG and metadata is present in both locales', async () => {
+test('the icon is a small square PNG and metadata is present in both locales', async () => {
   const pkg = await readJson('package.json')
   const icon = await fs.stat(path.join(ROOT, pkg.icon))
   assert.equal(icon.isFile(), true)
   assert.ok(icon.size > 0 && icon.size <= 256 * 1024, 'icon must be no larger than 256 KiB')
-  const iconBody = await fs.readFile(path.join(ROOT, pkg.icon), 'utf8')
-  assert.match(iconBody, /<svg/)
+  const iconBody = await fs.readFile(path.join(ROOT, pkg.icon))
+  assert.deepEqual([...iconBody.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+  const width = iconBody.readUInt32BE(16)
+  const height = iconBody.readUInt32BE(20)
+  assert.equal(width, height)
+  assert.ok(width >= 256, 'icon must be at least 256px for high-DPI displays')
 
   for (const locale of ['en', 'zh']) {
     const data = await readJson(`locale/${locale}.json`)

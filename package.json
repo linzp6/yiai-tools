@@ -2,7 +2,7 @@
   "name": "yiai-tools",
   "version": "0.6.1",
   "description": "通过自托管的 YiAI 网关，在 Agent 客户端中生成和修改图片、GIF 动图和视频；DSH 聊天输入框内提供生图和视频配置按钮。",
-  "icon": "plugins/yiai-image-gen/assets/plugin-icon.svg",
+  "icon": "plugins/yiai-image-gen/assets/plugin-icon.png",
   "type": "module",
   "main": "./dsh/index.js",
   "exports": {
@@ -15,7 +15,7 @@
     "dsh/",
     "locale/",
     "plugins/yiai-image-gen/skills/",
-    "plugins/yiai-image-gen/assets/plugin-icon.svg",
+    "plugins/yiai-image-gen/assets/plugin-icon.png",
     "plugins/yiai-video-gen/skills/",
     "README.md",
     "LICENSE"
