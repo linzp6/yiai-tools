@@ -24,7 +24,7 @@ export function skillSourceConfig() {
 
 export function apply(ctx) {
   ctx.plugin(skillFilesystem, skillSourceConfig())
-  ctx.inject(['webServer', 'connection'], (uiCtx) => {
+  ctx.inject(['webServer'], (uiCtx) => {
     registerImageConfigRoute(uiCtx)
     registerVideoConfigRoute(uiCtx)
   })

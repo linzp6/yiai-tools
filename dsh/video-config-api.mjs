@@ -201,19 +201,10 @@ function errorStatus(error, method) {
   return 400
 }
 
-export function createVideoConfigHandler({ connection, env, cwd, homeDir } = {}) {
-  if (!connection || typeof connection.requestRejection !== 'function') {
-    throw new TypeError('video config route requires a connection service')
-  }
+export function createVideoConfigHandler({ env, cwd, homeDir } = {}) {
   const options = { env, cwd, homeDir }
   return async function videoConfigHandler(req, res) {
     try {
-      const rejection = connection.requestRejection(req)
-      if (rejection !== undefined) {
-        res.statusCode = rejection
-        res.end()
-        return
-      }
       if (req.method === 'GET') {
         sendJson(res, 200, await getVideoConfigState(options))
         return
@@ -241,14 +232,14 @@ export function createVideoConfigHandler({ connection, env, cwd, homeDir } = {})
 
 export function registerVideoConfigRoute(ctx) {
   const webServer = Reflect.get(ctx, 'webServer')
-  const connection = Reflect.get(ctx, 'connection')
-  if (!webServer || !connection) return
-  const handler = createVideoConfigHandler({ connection })
+  if (!webServer) return
+  const handler = createVideoConfigHandler()
   ctx.effect(
     () => webServer.register({
       kind: 'exact',
       path: VIDEO_CONFIG_PATH,
       handler,
+      auth: 'required',
     }),
     `yiai-tools: GET/POST ${VIDEO_CONFIG_PATH}`,
   )

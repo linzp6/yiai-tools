@@ -293,19 +293,10 @@ function errorStatus(error, method) {
   return 400
 }
 
-export function createImageConfigHandler({ connection, env, cwd, homeDir } = {}) {
-  if (!connection || typeof connection.requestRejection !== 'function') {
-    throw new TypeError('image config route requires a connection service')
-  }
+export function createImageConfigHandler({ env, cwd, homeDir } = {}) {
   const options = { env, cwd, homeDir }
   return async function imageConfigHandler(req, res) {
     try {
-      const rejection = connection.requestRejection(req)
-      if (rejection !== undefined) {
-        res.statusCode = rejection
-        res.end()
-        return
-      }
       if (req.method === 'GET') {
         sendJson(res, 200, await getImageConfigState(options))
         return
@@ -333,14 +324,14 @@ export function createImageConfigHandler({ connection, env, cwd, homeDir } = {})
 
 export function registerImageConfigRoute(ctx) {
   const webServer = Reflect.get(ctx, 'webServer')
-  const connection = Reflect.get(ctx, 'connection')
-  if (!webServer || !connection) return
-  const handler = createImageConfigHandler({ connection })
+  if (!webServer) return
+  const handler = createImageConfigHandler()
   ctx.effect(
     () => webServer.register({
       kind: 'exact',
       path: IMAGE_CONFIG_PATH,
       handler,
+      auth: 'required',
     }),
     `yiai-tools: GET/POST ${IMAGE_CONFIG_PATH}`,
   )

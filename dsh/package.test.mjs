@@ -20,6 +20,7 @@ test('package metadata and the bundled runtime report the same version', async (
   assert.equal(pkg.type, 'module')
   assert.equal(pkg.main, './dsh/index.js')
   assert.equal(pkg.dsh?.bundle?.patch, './dsh/cordis.patch.yml')
+  assert.equal(pkg.engines?.dsh, '^0.3.0-rc.4')
   assert.equal(pkg.exports?.['./client'], './dsh/client.js')
   assert.equal(pkg.dsh?.client?.platform, 'web')
   assert.equal(pkg.dsh?.client?.immediately, true)
@@ -72,7 +73,8 @@ test('the DSH bundle patch and plugin entry stay aligned', async () => {
   assert.match(entry, /plugins\/yiai-video-gen\/skills/)
   assert.match(entry, /registerImageConfigRoute/)
   assert.match(entry, /registerVideoConfigRoute/)
-  assert.match(entry, /ctx\.inject\(\['webServer', 'connection'\]/)
+  assert.match(entry, /ctx\.inject\(\['webServer'\]/)
+  assert.doesNotMatch(entry, /connection/)
 })
 
 test('the DSH client and host share the settings route and slots', async () => {
@@ -111,6 +113,10 @@ test('the DSH client and host share the settings route and slots', async () => {
   assert.doesNotMatch(client, /for \(const key of asArray\(spec\.noteKeys\)\)/)
   assert.match(api, /IMAGE_CONFIG_PATH = '\/yiai-tools\/config'/)
   assert.match(videoApi, /VIDEO_CONFIG_PATH = '\/yiai-tools\/video-config'/)
+  assert.match(api, /auth: 'required'/)
+  assert.match(videoApi, /auth: 'required'/)
+  assert.doesNotMatch(api, /requestRejection/)
+  assert.doesNotMatch(videoApi, /requestRejection/)
   assert.match(videoApi, /unsupported: !spec/)
   assert.match(videoApi, /videoConfigPath: settings\.videoConfigPath/)
 })

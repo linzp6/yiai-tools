@@ -364,12 +364,11 @@ test('saving DSH video config validates required MiniMax fields and model-specif
   }
 })
 
-test('the DSH video config route enforces the connection fence and serves GET and POST', async () => {
+test('the DSH video config route serves GET and POST', async () => {
   const root = await makeTempDir()
   const modelServer = await startServer((req, res) => {
     sendJson(res, 200, { data: [{ id: SEEDANCE }, { id: MINIMAX }] })
   })
-  let authorized = false
   let handlerServer
   try {
     const stateDir = path.join(root, 'state')
@@ -379,11 +378,6 @@ test('the DSH video config route enforces the connection fence and serves GET an
       YIAI_IMAGE_CONFIG_DIR: stateDir,
     })
     const handler = createVideoConfigHandler({
-      connection: {
-        requestRejection() {
-          return authorized ? undefined : 401
-        },
-      },
       env,
       cwd: root,
       homeDir: root,
@@ -391,10 +385,6 @@ test('the DSH video config route enforces the connection fence and serves GET an
     handlerServer = await startHandlerServer(handler)
     const url = `${handlerServer.baseUrl}${VIDEO_CONFIG_PATH}`
 
-    const rejected = await fetch(url)
-    assert.equal(rejected.status, 401)
-
-    authorized = true
     const getResponse = await fetch(url)
     assert.equal(getResponse.status, 200)
     assert.match(getResponse.headers.get('content-type') || '', /application\/json/)
@@ -466,11 +456,6 @@ test('the video host route is registered as an exact authenticated endpoint', ()
         return () => {}
       },
     },
-    connection: {
-      requestRejection() {
-        return undefined
-      },
-    },
     effect(callback, label) {
       effectLabel = label
       return callback()
@@ -481,5 +466,6 @@ test('the video host route is registered as an exact authenticated endpoint', ()
   assert.equal(registration.kind, 'exact')
   assert.equal(registration.path, VIDEO_CONFIG_PATH)
   assert.equal(typeof registration.handler, 'function')
+  assert.equal(registration.auth, 'required')
   assert.match(effectLabel, /GET\/POST \/yiai-tools\/video-config/)
 })

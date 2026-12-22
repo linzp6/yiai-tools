@@ -270,12 +270,11 @@ test('saving DSH image config validates, persists and clears per-profile default
   }
 })
 
-test('the DSH config route enforces the connection fence and serves GET and POST', async () => {
+test('the DSH config route serves GET and POST', async () => {
   const root = await makeTempDir()
   const modelServer = await startServer((req, res) => {
     sendJson(res, 200, { data: [{ id: 'gpt-image-2' }] })
   })
-  let authorized = false
   let handlerServer
   try {
     const stateDir = path.join(root, 'state')
@@ -285,11 +284,6 @@ test('the DSH config route enforces the connection fence and serves GET and POST
       YIAI_IMAGE_CONFIG_DIR: stateDir,
     })
     const handler = createImageConfigHandler({
-      connection: {
-        requestRejection() {
-          return authorized ? undefined : 401
-        },
-      },
       env,
       cwd: root,
       homeDir: root,
@@ -297,10 +291,6 @@ test('the DSH config route enforces the connection fence and serves GET and POST
     handlerServer = await startHandlerServer(handler)
     const url = `${handlerServer.baseUrl}${IMAGE_CONFIG_PATH}`
 
-    const rejected = await fetch(url)
-    assert.equal(rejected.status, 401)
-
-    authorized = true
     const getResponse = await fetch(url)
     assert.equal(getResponse.status, 200)
     assert.match(getResponse.headers.get('content-type') || '', /application\/json/)
@@ -383,11 +373,6 @@ test('the host route is registered as an exact authenticated endpoint', () => {
         return () => {}
       },
     },
-    connection: {
-      requestRejection() {
-        return undefined
-      },
-    },
     effect(callback, label) {
       effectLabel = label
       return callback()
@@ -398,5 +383,6 @@ test('the host route is registered as an exact authenticated endpoint', () => {
   assert.equal(registration.kind, 'exact')
   assert.equal(registration.path, IMAGE_CONFIG_PATH)
   assert.equal(typeof registration.handler, 'function')
+  assert.equal(registration.auth, 'required')
   assert.match(effectLabel, /yiai-tools/)
 })
