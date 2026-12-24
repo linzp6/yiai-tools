@@ -232,6 +232,8 @@ window.__ModuleLoader__.load({
       'workbench.state.empty-result': '网关未返回图片；可能已扣费，不要自动重发',
       'workbench.state.other': '状态：{state}',
       'workbench.maskOpen': '标注修改区域',
+      'workbench.markupOpen': '标注编辑',
+      'workbench.markupHint': '在图片上画圈或涂色标出要修改的区域，GPT Image 2.6 会使用标注图层。',
       'workbench.maskContinue': '继续标注',
       'workbench.maskEditing': '正在标注…',
       'workbench.maskLoading': '正在读取参考图尺寸…',
@@ -484,6 +486,8 @@ window.__ModuleLoader__.load({
       'workbench.state.empty-result': 'Gateway returned no images; charges may apply. Do not resend automatically',
       'workbench.state.other': 'Status: {state}',
       'workbench.maskOpen': 'Mark edit area',
+      'workbench.markupOpen': 'Markup edit',
+      'workbench.markupHint': 'Draw over the area to change; GPT Image 2.6 will use the markup layer.',
       'workbench.maskContinue': 'Edit mask',
       'workbench.maskEditing': 'Annotating…',
       'workbench.maskLoading': 'Reading reference dimensions…',
@@ -3441,6 +3445,13 @@ window.__ModuleLoader__.load({
           || !validWorkbenchAssetId(raw.mask.assetId)) return null
         payload.mask = { referenceId: references[0], assetId: raw.mask.assetId }
       }
+      if (raw.markup !== undefined) {
+        if (references.length === 0 || !asPlainObject(raw.markup)
+          || Object.keys(raw.markup).length !== 2
+          || raw.markup.referenceId !== references[0]
+          || !validWorkbenchAssetId(raw.markup.assetId)) return null
+        payload.markup = { referenceId: references[0], assetId: raw.markup.assetId }
+      }
       for (const field of ['model', 'aspect', 'resolution', 'size', 'quality', 'background', 'outputFormat']) {
         const value = raw[field]
         if (value === undefined) continue
@@ -3497,7 +3508,7 @@ window.__ModuleLoader__.load({
       if (!stroke.points.length) return
       context.save()
       context.globalCompositeOperation = stroke.erase ? 'destination-out' : 'source-over'
-      context.fillStyle = 'white'
+      context.fillStyle = stroke.markup ? 'red' : 'white'
       context.beginPath()
       context.arc(stroke.points[0].x, stroke.points[0].y, stroke.size / 2, 0, Math.PI * 2)
       context.fill()
@@ -3507,7 +3518,7 @@ window.__ModuleLoader__.load({
     function drawWorkbenchMaskSegment(context, stroke, from, to) {
       context.save()
       context.globalCompositeOperation = stroke.erase ? 'destination-out' : 'source-over'
-      context.strokeStyle = 'white'
+      context.strokeStyle = stroke.markup ? 'red' : 'white'
       context.lineWidth = stroke.size
       context.lineCap = 'round'
       context.lineJoin = 'round'
@@ -3814,6 +3825,7 @@ window.__ModuleLoader__.load({
       const [pollNonce, setPollNonce] = useState(0)
       const [panning, setPanning] = useState(false)
       const [maskDraft, setMaskDraft] = useState(null)
+      const [markupMode, setMarkupMode] = useState(false)
       const [maskOpen, setMaskOpen] = useState(false)
       const [maskLoading, setMaskLoading] = useState(false)
       const [maskError, setMaskError] = useState(null)
@@ -3847,6 +3859,8 @@ window.__ModuleLoader__.load({
       const maskSupported = Boolean(profile.supportsMask)
         && !/^gpt-image-2\.6(?:-|$)/i.test(selectedModel)
         && !/^gpt-image-2\.6(?:-|$)/i.test(selectedModel)
+      const markupSupported = /^gpt-image-2\.6(?:-|$)/i.test(selectedModel)
+      const annotationSupported = maskSupported || markupSupported
       const maskMatchesFirst = Boolean(maskDraft && canvas.references[0] === maskDraft.referenceId)
       // Any stroke or redo history, even one that currently leaves no pixels,
       // expresses a local-edit intent. Never silently turn that draft into a
@@ -4027,10 +4041,11 @@ window.__ModuleLoader__.load({
         setMaskLoading(false)
         setMaskHasPaint(false)
         setMaskError(null)
+        setMarkupMode(false)
       }
 
       async function openMaskEditor() {
-        if (!maskSupported) {
+        if (!annotationSupported) {
           setMaskError(tr('workbench.maskModelUnsupported'))
           return
         }
@@ -4073,6 +4088,7 @@ window.__ModuleLoader__.load({
             brush: initialBrush,
             tool: 'paint',
           })
+          setMarkupMode(markupSupported)
           setMaskHasPaint(false)
           setMaskOpen(true)
         } catch {
@@ -4102,6 +4118,7 @@ window.__ModuleLoader__.load({
         event.preventDefault()
         const stroke = {
           erase: maskDraft.tool === 'erase',
+          markup: markupMode,
           size: maskDraft.brush,
           points: [point],
         }
@@ -4548,7 +4565,7 @@ window.__ModuleLoader__.load({
             setSubmitError(tr('workbench.missingCredentials'))
             return
           }
-          if (maskActive && !maskSupported) {
+           if (maskActive && !annotationSupported) {
             setSubmitError(tr('workbench.maskModelUnsupported'))
             return
           }
@@ -4556,7 +4573,8 @@ window.__ModuleLoader__.load({
           const submittedReferences = [...canvas.references]
           const submittedForm = { ...form }
           submissionId = newWorkbenchSubmissionId()
-          let maskPayload = null
+           let maskPayload = null
+           let markupPayload = null
           if (maskActive) {
             if (!maskDraft || !maskMatchesFirst) {
               setSubmitError(tr('workbench.maskRequired'))
@@ -4572,20 +4590,22 @@ window.__ModuleLoader__.load({
             try {
               const draft = maskDraft
               const blob = await encodeWorkbenchMask(draft)
-              const data = await workbenchRequest('mask', requestSession, {
+               const annotationAction = markupMode ? 'markup' : 'mask'
+               const data = await workbenchRequest(annotationAction, requestSession, {
                 method: 'POST',
                 body: blob,
                 headers: { 'Content-Type': 'image/png' },
               })
               if (sessionRef.current !== requestSession) return
-              const uploaded = data.mask
+               const uploaded = data[markupMode ? 'markup' : 'mask']
               if (!uploaded || !validWorkbenchAssetId(uploaded.assetId)
                 || uploaded.width !== draft.width || uploaded.height !== draft.height) {
                 const error = new Error('Invalid mask upload response')
                 error.invalidResponse = true
                 throw error
               }
-              maskPayload = { referenceId: submittedReferences[0], assetId: uploaded.assetId }
+               if (markupMode) markupPayload = { referenceId: submittedReferences[0], assetId: uploaded.assetId }
+               else maskPayload = { referenceId: submittedReferences[0], assetId: uploaded.assetId }
             } catch (error) {
               if (sessionRef.current !== requestSession) return
               setSubmitError(tr('workbench.maskUploadFailed', { message: workbenchErrorText(error, tr) }))
@@ -4602,6 +4622,7 @@ window.__ModuleLoader__.load({
             references: submittedReferences,
           }
           if (maskPayload) payload.mask = maskPayload
+          if (markupPayload) payload.markup = markupPayload
           const model = submittedForm.model.trim()
           if (model) payload.model = model
           for (const field of ['aspect', 'resolution', 'size', 'quality', 'background', 'outputFormat']) {
@@ -4626,7 +4647,7 @@ window.__ModuleLoader__.load({
             return
           }
           setCanvas(nextCanvas)
-          if (maskPayload) setMaskOpen(false)
+          if (maskPayload || markupPayload) setMaskOpen(false)
         }
         const token = {}
         submitTokenRef.current = token
@@ -5283,7 +5304,7 @@ window.__ModuleLoader__.load({
             || !selectedModel
             || !countValid
             || sizeConflict
-            || (maskActive && (!maskSupported || !maskHasPaint)))
+            || (maskActive && (!annotationSupported || !maskHasPaint)))
 
         return h(Fragment, null,
           h('div', { className: 'yiai-wb-panehead' },
@@ -5344,7 +5365,7 @@ window.__ModuleLoader__.load({
                   : h('span', { className: 'yiai-wb-hint' }, tr('workbench.referencesEmpty')),
               ),
               h('p', { className: 'yiai-wb-hint' }, tr('workbench.referencesHint')),
-              refCount > 0 && maskSupported
+              refCount > 0 && annotationSupported
                 ? h('div', { className: 'yiai-wb-maskActions' },
                   h('button', {
                     type: 'button',
@@ -5357,11 +5378,11 @@ window.__ModuleLoader__.load({
                       h('span', { className: 'yiai-wb-spinner', 'aria-hidden': true }),
                       tr('workbench.maskLoading'),
                       )
-                    : maskOpen
-                      ? tr('workbench.maskEditing')
-                      : maskMatchesFirst && maskDraft
-                        ? tr('workbench.maskContinue')
-                        : tr('workbench.maskOpen'),
+            : maskOpen
+              ? (markupMode ? tr('workbench.markupOpen') : tr('workbench.maskEditing'))
+              : maskMatchesFirst && maskDraft
+                ? (markupMode ? tr('workbench.markupOpen') : tr('workbench.maskContinue'))
+                : (markupSupported ? tr('workbench.markupOpen') : tr('workbench.maskOpen')),
                   ),
                   maskDraft && maskMatchesFirst && !maskOpen
                     ? h('button', {
@@ -5377,13 +5398,13 @@ window.__ModuleLoader__.load({
               maskError
                 ? h('p', { className: 'yiai-wb-error', role: 'alert' }, maskError)
                 : null,
-              refCount > 0 && config && !maskSupported && !maskActive
+              refCount > 0 && config && !annotationSupported && !maskActive
                 ? h('p', { className: 'yiai-wb-hint' }, tr('workbench.maskModelHint'))
                 : null,
               maskActive
                 ? h('p', {
-                  className: maskSupported && maskHasPaint ? 'yiai-wb-hint yiai-wb-maskReady' : 'yiai-wb-error',
-                  role: maskSupported && maskHasPaint ? 'status' : 'alert',
+                  className: annotationSupported && maskHasPaint ? 'yiai-wb-hint yiai-wb-maskReady' : 'yiai-wb-error',
+                  role: annotationSupported && maskHasPaint ? 'status' : 'alert',
                 }, tr(!maskSupported
                   ? 'workbench.maskModelUnsupported'
                   : maskHasPaint

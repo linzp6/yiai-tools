@@ -400,3 +400,25 @@ test('masked edits reject unsupported profiles, non-local first references and s
     await removeTempDir(root)
   }
 })
+
+test('GPT Image 2.6 markup edits encode markup and reject mask conflicts', async () => {
+  const root = await makeTempDir()
+  try {
+    const sourcePath = path.join(root, 'source.png')
+    const markupPath = path.join(root, 'markup.png')
+    await fs.writeFile(sourcePath, encodePngRgba(4, 3, Buffer.alloc(4 * 3 * 4, 255)))
+    const markup = makeMaskPng(4, 3, [[1, 1]])
+    await fs.writeFile(markupPath, markup)
+    const plan = await createPlan({ model: 'gpt-image-2.6-sunburst', prompt: 'edit the marked area', edit: true, images: [sourcePath], markup: markupPath }, { ...DEFAULTS, cwd: root })
+    const request = buildRequest(plan, plan.items[0])
+    assert.match(request.headers['Content-Type'], /^multipart\/form-data/)
+    assert.ok(request.body.includes(Buffer.from('name="markup"; filename="markup.png"')))
+    assert.ok(request.body.includes(markup))
+    await assert.rejects(
+      createPlan({ model: 'gpt-image-2.6-sunburst', prompt: 'x', edit: true, images: [sourcePath], mask: markupPath, markup: markupPath }, { ...DEFAULTS, cwd: root }),
+      (error) => error.code === 'conflicting_markup_mask',
+    )
+  } finally {
+    await removeTempDir(root)
+  }
+})

@@ -90,6 +90,18 @@ export async function createPlan(input, { defaultModel, cwd = process.cwd() } = 
 
   const references = edit ? await readReferenceImages(images, profile, cwd) : []
   let mask = null
+  let markup = null
+  if (input.mask !== undefined && input.mask !== null && input.markup !== undefined && input.markup !== null) {
+    throw new CliError('不能同时使用 --mask 和 --markup。', { code: 'conflicting_markup_mask' })
+  }
+  if (input.markup !== undefined && input.markup !== null) {
+    if (!edit || images.length === 0) throw new CliError('--markup 只能与 --edit 和至少一张 --image 一起使用。', { code: 'invalid_markup' })
+    if (!/^gpt-image-2\.6(?:-|$)/i.test(model)) throw new CliError(`模型 ${model} 不支持 markup 编辑。`, { code: 'markup_unsupported_profile' })
+    if (references[0].kind !== 'local') throw new CliError('使用 --markup 时第一张 --image 必须是本地文件。', { code: 'invalid_markup_source' })
+    const sourceSize = readImageDimensions(references[0].data)
+    markup = await readMaskImage(input.markup, { cwd, expectedWidth: sourceSize.width, expectedHeight: sourceSize.height })
+    markup.kind = 'markup'
+  }
   if (input.mask !== undefined && input.mask !== null) {
     if (!edit || references.length === 0) {
       throw new CliError('--mask 只能与 --edit 和至少一张 --image 一起使用。', { code: 'invalid_mask' })
@@ -170,6 +182,7 @@ export async function createPlan(input, { defaultModel, cwd = process.cwd() } = 
     resolution,
     references,
     mask,
+    markup,
     requestMode: references.length === 0
       ? 'json'
       : references.every((reference) => reference.kind === 'local')
@@ -213,6 +226,9 @@ function requestJson(plan, item, { redactDataUrls = false } = {}) {
         : localDataUrl(plan.mask),
     }
   }
+  if (plan.markup) {
+    body.markup = { image_url: redactDataUrls ? `<data:${plan.markup.mime};base64,${plan.markup.size} bytes 已省略>` : localDataUrl(plan.markup) }
+  }
   return body
 }
 
@@ -244,6 +260,12 @@ function buildMultipart(plan, item) {
       'utf8',
     ))
     chunks.push(plan.mask.data)
+    chunks.push(Buffer.from('\r\n', 'utf8'))
+  }
+  if (plan.markup) {
+    const filename = escapeHeaderValue(path.basename(plan.markup.filename))
+    chunks.push(Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="markup"; filename="${filename}"\r\nContent-Type: ${plan.markup.mime}\r\n\r\n`, 'utf8'))
+    chunks.push(plan.markup.data)
     chunks.push(Buffer.from('\r\n', 'utf8'))
   }
   chunks.push(Buffer.from(`--${boundary}--\r\n`, 'utf8'))

@@ -76,6 +76,7 @@ export function createJobRecord({ jobId, plan, itemCount, now = new Date() }) {
       output_format: plan.fields.output_format || null,
       reference_count: plan.referenceCount,
       has_mask: Boolean(plan.mask),
+      has_markup: Boolean(plan.markup),
       request_mode: plan.requestMode,
     },
     items: Array.from({ length: itemCount }, (_, index) => ({

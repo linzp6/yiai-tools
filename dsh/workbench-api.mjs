@@ -68,6 +68,7 @@ const JOB_KEYS = new Set([
   'count',
   'references',
   'mask',
+  'markup',
   'aspect',
   'resolution',
   'size',
@@ -151,6 +152,7 @@ function normalizeJobPayload(payload) {
     throw new WorkbenchError('submissionId 格式无效。', 400, 'invalid_submission')
   }
   let mask
+  let markup
   if (payload.mask !== undefined) {
     const value = payload.mask
     if (!isPlainObject(value) || Object.keys(value).length !== 2
@@ -163,6 +165,19 @@ function normalizeJobPayload(payload) {
     }
     mask = { referenceId: value.referenceId, assetId: value.assetId }
   }
+  if (payload.markup !== undefined) {
+    const value = payload.markup
+    if (!isPlainObject(value) || Object.keys(value).length !== 2
+      || typeof value.referenceId !== 'string' || !ASSET_ID_PATTERN.test(value.referenceId)
+      || typeof value.assetId !== 'string' || !ASSET_ID_PATTERN.test(value.assetId)) {
+      throw new WorkbenchError('markup 必须包含有效的 referenceId 和 assetId。', 400, 'invalid_markup')
+    }
+    if (rawReferences.length === 0 || rawReferences[0] !== value.referenceId) {
+      throw new WorkbenchError('标注图层只能对应第一张参考图。', 400, 'invalid_markup')
+    }
+    if (mask) throw new WorkbenchError('不能同时使用 mask 和 markup。', 400, 'conflicting_markup_mask')
+    markup = { referenceId: value.referenceId, assetId: value.assetId }
+  }
 
   return {
     submissionId: payload.submissionId,
@@ -170,6 +185,7 @@ function normalizeJobPayload(payload) {
     count,
     references: [...rawReferences],
     mask,
+    markup,
     model: optionalText(payload.model, 'model'),
     aspect: optionalText(payload.aspect, 'aspect'),
     resolution: optionalText(payload.resolution, 'resolution'),
@@ -647,6 +663,26 @@ export function createWorkbenchHandler({
     return { assetId: id, width: info.width, height: info.height, bytes: canonicalMask.length }
   }
 
+  async function uploadMarkup(ws, req) {
+    const contentType = String(req.headers['content-type'] || '').split(';', 1)[0].trim().toLowerCase()
+    if (contentType !== 'image/png') throw new WorkbenchError('标注图层必须使用 image/png 上传。', 415, 'invalid_markup_type')
+    const body = await readRequestBody(req, WORKBENCH_REFERENCE_LIMIT_BYTES, 'markup_too_large')
+    if (body.length === 0) throw new WorkbenchError('标注图层不能为空。', 400, 'invalid_markup_image')
+    let info
+    try { info = inspectMask(body) } catch (error) {
+      throw new WorkbenchError(error.message, 400, error.code || 'invalid_markup_image')
+    }
+    const directory = path.join(configDirectory(ws.options), 'workbench', 'markup-v1', ws.key)
+    await fs.mkdir(directory, { recursive: true, mode: 0o700 })
+    const root = await fs.realpath(directory)
+    const id = sha256(body)
+    const destination = path.join(root, `${id}.png`)
+    await fs.writeFile(destination, body, { flag: 'wx', mode: 0o600 }).catch((error) => {
+      if (error?.code !== 'EEXIST') throw new WorkbenchError('无法保存标注图层。', 500, 'markup_storage_failed')
+    })
+    return { assetId: id, width: info.width, height: info.height, bytes: body.length }
+  }
+
   async function buildArgv(ws, input) {
     const argv = [
       '--prompt', input.prompt,
@@ -698,6 +734,18 @@ export function createWorkbenchHandler({
           throw new WorkbenchError('局部遮罩尺寸与第一张参考图不一致，请重新标注。', 400, 'mask_dimensions_mismatch')
         }
         argv.push('--mask', mask.realPath)
+      }
+      if (input.markup) {
+        if (entries[0].id !== input.markup.referenceId) throw new WorkbenchError('标注图层只能对应第一张参考图。', 400, 'invalid_markup')
+        const directory = path.join(configDirectory(ws.options), 'workbench', 'markup-v1', ws.key)
+        const markupPath = path.join(directory, `${input.markup.assetId}.png`)
+        let markup
+        try { markup = await fs.readFile(markupPath) } catch { throw new WorkbenchError('标注图层已不存在，请重新标注。', 400, 'markup_not_found') }
+        const info = inspectMask(markup)
+        const source = await fs.readFile(entries[0].realPath)
+        const dimensions = readImageDimensions(source)
+        if (info.width !== dimensions.width || info.height !== dimensions.height) throw new WorkbenchError('标注图层尺寸与第一张参考图不一致，请重新标注。', 400, 'markup_dimensions_mismatch')
+        argv.push('--markup', markupPath)
       }
     }
     argv.push('--count', String(input.count), '--concurrency', '1')
@@ -874,7 +922,7 @@ export function createWorkbenchHandler({
         return
       }
       if (req.method === 'POST') {
-        if (action !== 'reference' && action !== 'mask' && action !== 'jobs') {
+        if (action !== 'reference' && action !== 'mask' && action !== 'markup' && action !== 'jobs') {
           throw new WorkbenchError('不支持的工作台操作。', 400, 'invalid_action')
         }
         const ws = await workspaceFor(url.searchParams.get('sessionId'))
@@ -884,6 +932,10 @@ export function createWorkbenchHandler({
         }
         if (action === 'mask') {
           sendJson(res, 201, { mask: await uploadMask(ws, req) })
+          return
+        }
+        if (action === 'markup') {
+          sendJson(res, 201, { markup: await uploadMarkup(ws, req) })
           return
         }
         await submitJob(ws, req, res)
