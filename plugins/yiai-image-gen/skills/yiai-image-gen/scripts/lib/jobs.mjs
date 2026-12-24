@@ -14,8 +14,16 @@ export class JobStore {
   static async create(filePath, record) {
     const store = new JobStore(filePath, record)
     try {
-      await atomicWriteJson(filePath, record, { mode: 0o600 })
+      // Never replace an existing job record: a repeated submission must find
+      // the first record instead of starting a second paid run under its id.
+      await atomicWriteJson(filePath, record, { mode: 0o600, exclusive: true })
     } catch (error) {
+      if (error?.code === 'EEXIST') {
+        throw new CliError(`任务记录已存在，不会覆盖：${filePath}`, {
+          code: 'job_exists',
+          hint: '请用 --job-status 检查已有任务；不要覆盖或重新提交它。',
+        })
+      }
       throw new CliError(`无法写入任务记录：${filePath}（${describeFsError(error)}）`, {
         code: 'job_write_failed',
         hint: '任务记录必须保存在磁盘上。不会在无法保存任务记录时发起付费请求。',

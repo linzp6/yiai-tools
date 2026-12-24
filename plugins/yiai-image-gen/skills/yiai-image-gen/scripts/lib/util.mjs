@@ -29,7 +29,24 @@ export function redactText(text, secrets = []) {
   return result
 }
 
-export async function atomicWriteFile(filePath, data, { mode = 0o600 } = {}) {
+async function renameReplacing(temporary, filePath) {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await fs.rename(temporary, filePath)
+      return
+    } catch (error) {
+      // Windows readers and scanners can hold a destination handle briefly,
+      // making an otherwise atomic replacement fail with EPERM/EBUSY. Retry
+      // the same complete temporary file before reporting an update failure.
+      if (process.platform !== 'win32'
+        || !['EPERM', 'EACCES', 'EBUSY'].includes(error?.code)
+        || attempt >= 11) throw error
+      await new Promise((resolve) => setTimeout(resolve, Math.min(10 * (attempt + 1), 80)))
+    }
+  }
+}
+
+export async function atomicWriteFile(filePath, data, { mode = 0o600, exclusive = false } = {}) {
   const dir = path.dirname(filePath)
   await fs.mkdir(dir, { recursive: true })
   const temporary = path.join(
@@ -38,7 +55,14 @@ export async function atomicWriteFile(filePath, data, { mode = 0o600 } = {}) {
   )
   try {
     await fs.writeFile(temporary, data, { mode })
-    await fs.rename(temporary, filePath)
+    if (exclusive) {
+      // A hard link publishes the complete file only if the destination does
+      // not exist. Unlike rename it cannot replace an earlier task record.
+      await fs.link(temporary, filePath)
+      await fs.rm(temporary, { force: true })
+    } else {
+      await renameReplacing(temporary, filePath)
+    }
     if (process.platform !== 'win32') {
       await fs.chmod(filePath, mode).catch(() => {})
     }

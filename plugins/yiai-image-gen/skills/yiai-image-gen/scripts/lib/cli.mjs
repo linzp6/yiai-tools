@@ -268,6 +268,9 @@ function contextFromOptions(options = {}) {
     signal: options.signal,
     io: createIO(options),
     downloadRetryDelaysMs: options.downloadRetryDelaysMs,
+    onJobCreated: typeof options.onJobCreated === 'function' ? options.onJobCreated : undefined,
+    jobId: options.jobId,
+    workbenchOwner: options.workbenchOwner,
     secrets: [],
   }
 }
@@ -713,6 +716,9 @@ async function handleGenerate(ctx, parsed) {
     io: ctx.io,
     env: ctx.env,
     downloadRetryDelaysMs: ctx.downloadRetryDelaysMs ?? undefined,
+    onJobCreated: ctx.onJobCreated,
+    jobId: ctx.jobId,
+    workbenchOwner: ctx.workbenchOwner,
   })
   if (ctx.signal?.aborted && result.exitCode !== 0) return 130
   return result.exitCode

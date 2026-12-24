@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import fs from 'node:fs/promises'
 import path from 'node:path'
 import {
   JobStore,
@@ -38,6 +39,13 @@ test('job records can be created before submission and preserve ambiguous states
     await store.update((next) => { next.items[0].state = 'sending' })
     const loaded = await readJobFile(filePath)
     assert.equal(loaded.items[0].state, 'sending')
+    const original = await fs.readFile(filePath, 'utf8')
+    await assert.rejects(
+      JobStore.create(filePath, createJobRecord({ jobId, plan, itemCount: 4 })),
+      (error) => error?.code === 'job_exists',
+    )
+    assert.equal(await fs.readFile(filePath, 'utf8'), original)
+    assert.equal((await readJobFile(filePath)).items.length, 1)
     const text = formatJobStatus(loaded, { filePath })
     assert.match(text, /状态未知/)
     assert.match(text, /可能已扣费/)

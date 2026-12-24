@@ -36,16 +36,27 @@ export async function runPaidPlan(plan, {
   io,
   env = process.env,
   downloadRetryDelaysMs = DOWNLOAD_RETRY_DELAYS_MS,
+  onJobCreated,
+  jobId: requestedJobId,
+  workbenchOwner,
 } = {}) {
   if (!base || !apiKey) {
     throw new Error('runPaidPlan requires base URL and API key')
   }
   if (!outputDir || !jobsDir) throw new Error('runPaidPlan requires output and job directories')
 
-  const jobId = newJobId()
+  if (workbenchOwner !== undefined && !/^[a-f0-9]{64}$/.test(String(workbenchOwner))) {
+    throw new Error('workbenchOwner must be a SHA-256 session key')
+  }
+  if (requestedJobId !== undefined && (typeof requestedJobId !== 'string' || !requestedJobId)) {
+    throw new Error('jobId must be a non-empty string')
+  }
+  const jobId = requestedJobId || newJobId()
   const jobPath = jobFilePath(jobsDir, jobId)
   const record = createJobRecord({ jobId, plan, itemCount: plan.items.length })
+  if (workbenchOwner) record.workbench_session_key = workbenchOwner
   const store = await JobStore.create(jobPath, record)
+  if (typeof onJobCreated === 'function') onJobCreated({ jobId, jobPath, record })
   const secrets = [apiKey]
   const endpointUrl = apiUrl(base, plan.endpoint)
   const timeoutMs = plan.timeoutSeconds * 1000

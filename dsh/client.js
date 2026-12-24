@@ -8,6 +8,7 @@ window.__ModuleLoader__.load({
     const NS = 'yiai-tools'
     const CONFIG_ROUTE = 'yiai-tools/config'
     const VIDEO_CONFIG_ROUTE = 'yiai-tools/video-config'
+    const WORKBENCH_ROUTE = 'yiai-tools/workbench'
 
     const zh = {
       'imageConfig.button': '生图配置',
@@ -117,6 +118,114 @@ window.__ModuleLoader__.load({
       'videoConfig.note-seedance-small-resolution': 'Fast / Mini / Flash 子型号只支持 480p 和 720p。',
       'videoConfig.note-seedance-auto-duration': 'Seedance 2.x 支持 -1（自动时长）；实际时长范围随模型版本变化。',
       'videoConfig.note-happyhorse-flexible-params': 'HappyHorse 的时长/分辨率可用范围取决于具体上游模型。',
+      'workbench.title': 'YiAI 工作台',
+      'workbench.tab': 'YiAI 工作台',
+      'workbench.subtitle': '在画布上组织图片；加入参考图即可改图，未选参考图时直接文生图。',
+      'workbench.refresh': '刷新图库',
+      'workbench.refreshing': '刷新中…',
+      'workbench.loadingLibrary': '正在读取图库…',
+      'workbench.library': '最近生成',
+      'workbench.libraryCount': '共 {count} 张',
+      'workbench.libraryTruncated': '仅显示最近 {count} 张',
+      'workbench.libraryEmpty': '还没有可读取的生成图片。可以在右侧生成，或通过 CLI 保存到默认输出目录。',
+      'workbench.libraryLoadFailed': '读取图库失败：{message}',
+      'workbench.addToCanvas': '加入画布',
+      'workbench.addAsReference': '作参考',
+      'workbench.alreadyOnCanvas': '已在画布',
+      'workbench.sourceUpload': '参考图',
+      'workbench.sourceGenerated': '生成图',
+      'workbench.referenceNotEligible': '仅不超过 20MB 的 PNG、JPEG、WebP 可作参考',
+      'workbench.canvas': '画布',
+      'workbench.canvasHint': '点击选择，Ctrl / ⌘ / Shift 可多选；拖动图片移动，拖动空白平移，滚轮缩放。',
+      'workbench.canvasTools': '画布操作',
+      'workbench.canvasEmptyTitle': '把图片放到这里',
+      'workbench.canvasEmptyBody': '从左侧加入生成图片，或在右侧上传参考图。',
+      'workbench.selectedCount': '已选 {count} 张',
+      'workbench.addSelectedAsReference': '加入参考',
+      'workbench.removeSelected': '移除所选',
+      'workbench.zoomIn': '放大',
+      'workbench.zoomOut': '缩小',
+      'workbench.zoomReset': '重置视图',
+      'workbench.fitView': '适应全部',
+      'workbench.imageUnavailable': '图片不可读取',
+      'workbench.assetAlt': '工作台图片',
+      'workbench.selectAsset': '选择图片',
+      'workbench.imageReferenceCount': '{count} 张参考图',
+      'workbench.unsupportedReference': '所选图片中有非 PNG、JPEG、WebP 或超过 20MB 的图片，无法作为参考。',
+      'workbench.uploading': '上传中…',
+      'workbench.uploadReference': '上传参考图',
+      'workbench.uploadHint': 'PNG、JPEG 或 WebP，单张不超过 20MB',
+      'workbench.uploadFailed': '上传失败：{message}',
+      'workbench.uploadTooLarge': '参考图超过 {mb}MB 上限。',
+      'workbench.configLoadFailed': '读取生图配置失败：{message}',
+      'workbench.configLoading': '正在读取生图配置…',
+      'workbench.compose': '生成 / 修改图片',
+      'workbench.references': '参考图',
+      'workbench.referencesEmpty': '未选择参考图，提交将按文生图处理。',
+      'workbench.referencesHint': '按编号顺序发送；无参考图时按文生图处理。',
+      'workbench.moveUp': '上移',
+      'workbench.moveDown': '下移',
+      'workbench.removeReference': '移出参考',
+      'workbench.prompt': '提示词',
+      'workbench.promptPlaceholder': '描述要生成的画面，或说明要如何修改参考图…',
+      'workbench.model': '模型',
+      'workbench.modelUnavailable': '当前没有可用的生图模型。',
+      'workbench.ratio': '比例',
+      'workbench.resolution': '分辨率',
+      'workbench.size': '精确尺寸',
+      'workbench.sizePlaceholder': '例如 1024x1536、auto',
+      'workbench.quality': '质量',
+      'workbench.background': '背景',
+      'workbench.outputFormat': '输出格式',
+      'workbench.moreOptions': '更多参数',
+      'workbench.defaultOption': '不指定',
+      'workbench.defaultOptionHint': '留空时，文生图会套用已保存的默认生图参数；改图不会自动套用。',
+      'workbench.count': '数量',
+      'workbench.countHint': '每张都是一次独立的付费请求，将按顺序发送；最多 {max} 张。',
+      'workbench.submit': '提交生成',
+      'workbench.submitting': '正在提交…',
+      'workbench.submitWaiting': '正在创建任务…',
+      'workbench.missingCredentials': '请先在「生图配置」中配置 YiAI 网关地址和 API Key。',
+      'workbench.modelListWarning': '模型列表读取失败，仍可使用当前模型提交：{message}',
+      'workbench.modeText': '文生图',
+      'workbench.modeEditText': '图生图 · {count} 张参考图',
+      'workbench.sizeConflict': '精确尺寸不能与比例或分辨率同时指定。',
+      'workbench.promptRequired': '请填写提示词。',
+      'workbench.submitFailed': '提交失败：{message}',
+      'workbench.storageRequired': '无法保存提交记录；为避免重复付费，尚未发送请求。请清理浏览器存储空间后重试。',
+      'workbench.retrySame': '重新提交此请求',
+      'workbench.retrySameHint': '只会用已保存的同一提交编号重发原请求，不会创建第二次付费任务。若结果仍未确认，请先到 CLI 检查任务记录。',
+      'workbench.pendingUnavailable': '已保存的待确认提交缺少完整的请求信息，不能重新发送；请保留该记录并用 CLI --job-status 检查，不要新建提交。',
+      'workbench.paidNotice': '提交会调用 YiAI 生图并可能产生费用；每个数量都是独立请求。付费请求不会自动重试。',
+      'workbench.maxCountError': '数量必须是 1 到 {max} 之间的整数。',
+      'workbench.requestFailed': '请求失败（HTTP {status}）',
+      'workbench.invalidResponse': '工作台接口返回了无效内容。',
+      'workbench.networkFailed': '网络请求失败：{message}',
+      'workbench.jobTitle': '任务进度',
+      'workbench.jobId': '任务 {id}',
+      'workbench.jobPreparing': '正在创建任务记录…',
+      'workbench.jobProgress': '已完成 {done} / {total}',
+      'workbench.jobKeepsRunning': '任务在后台继续；可以切换视图，重新打开本会话工作台后会继续查询。',
+      'workbench.jobInterrupted': '任务记录仍有未完成项，但当前宿主已不再执行它。可能已经产生费用；不要自动重发，可用 CLI --job-status 查看记录。',
+      'workbench.jobPollFailed': '查询任务进度失败：{message}',
+      'workbench.jobRefresh': '重新查询',
+      'workbench.jobQueryOnly': '重新查询只读取任务记录，不会重发生成请求。',
+      'workbench.jobMissing': '找不到任务记录（HTTP 404）。请到 CLI 用 --job-status 检查。',
+      'workbench.jobHasResults': '{count} 张已保存的图片已加入画布。',
+      'workbench.jobPartialFailure': '任务未全部成功。请检查各项状态；未保存的请求不要自动重发。',
+      'workbench.jobPendingDownload': '仍有 {count} 张图片待下载；可用 CLI 的 --retry-download 免费恢复。',
+      'workbench.jobSavedAll': '{count} 张图片已保存并加入画布。',
+      'workbench.jobSavedUnavailable': '任务记录里有已保存的图片，但当前工作台无法读取它们。',
+      'workbench.state.queued': '排队中',
+      'workbench.state.sending': '请求已发出，等待结果',
+      'workbench.state.responded': '已收到响应，正在保存图片',
+      'workbench.state.saved': '已保存',
+      'workbench.state.not-sent': '未发出（不会扣费）',
+      'workbench.state.rejected': '网关拒绝（HTTP {status}）；请修正后再操作',
+      'workbench.state.unknown': '状态未知，可能已扣费；不要自动重发',
+      'workbench.state.billed-not-saved': '已生成但未全部保存；不要自动重发',
+      'workbench.state.empty-result': '网关未返回图片；可能已扣费，不要自动重发',
+      'workbench.state.other': '状态：{state}',
     }
 
     const en = {
@@ -227,6 +336,114 @@ window.__ModuleLoader__.load({
       'videoConfig.note-seedance-small-resolution': 'Fast / Mini / Flash variants support only 480p and 720p.',
       'videoConfig.note-seedance-auto-duration': 'Seedance 2.x accepts -1 (auto); the valid duration range depends on the model version.',
       'videoConfig.note-happyhorse-flexible-params': 'HappyHorse duration/resolution availability depends on the specific upstream model.',
+      'workbench.title': 'YiAI workbench',
+      'workbench.tab': 'YiAI workbench',
+      'workbench.subtitle': 'Arrange images on the canvas. Add references to edit; with none selected, submissions are text-to-image.',
+      'workbench.refresh': 'Refresh library',
+      'workbench.refreshing': 'Refreshing…',
+      'workbench.loadingLibrary': 'Loading library…',
+      'workbench.library': 'Recent generations',
+      'workbench.libraryCount': '{count} total',
+      'workbench.libraryTruncated': 'Showing the newest {count} images',
+      'workbench.libraryEmpty': 'No readable generated images yet. Generate one here, or save one with the CLI to its default output directory.',
+      'workbench.libraryLoadFailed': 'Failed to load the library: {message}',
+      'workbench.addToCanvas': 'Add to canvas',
+      'workbench.addAsReference': 'Use as reference',
+      'workbench.alreadyOnCanvas': 'On canvas',
+      'workbench.sourceUpload': 'Reference',
+      'workbench.sourceGenerated': 'Generated',
+      'workbench.referenceNotEligible': 'Only PNG, JPEG or WebP up to 20MB can be references',
+      'workbench.canvas': 'Canvas',
+      'workbench.canvasHint': 'Click to select; Ctrl / ⌘ / Shift selects multiple. Drag images to move them, drag empty space to pan, and use the wheel to zoom.',
+      'workbench.canvasTools': 'Canvas actions',
+      'workbench.canvasEmptyTitle': 'Place images here',
+      'workbench.canvasEmptyBody': 'Add generated images from the left, or upload references here.',
+      'workbench.selectedCount': '{count} selected',
+      'workbench.addSelectedAsReference': 'Add as references',
+      'workbench.removeSelected': 'Remove selected',
+      'workbench.zoomIn': 'Zoom in',
+      'workbench.zoomOut': 'Zoom out',
+      'workbench.zoomReset': 'Reset view',
+      'workbench.fitView': 'Fit all',
+      'workbench.imageUnavailable': 'Image unavailable',
+      'workbench.assetAlt': 'Workbench image',
+      'workbench.selectAsset': 'Select image',
+      'workbench.imageReferenceCount': '{count} reference images',
+      'workbench.unsupportedReference': 'Some selected images are not PNG, JPEG or WebP, or exceed 20MB, and cannot be used as references.',
+      'workbench.uploading': 'Uploading…',
+      'workbench.uploadReference': 'Upload reference',
+      'workbench.uploadHint': 'PNG, JPEG or WebP, up to 20MB each',
+      'workbench.uploadFailed': 'Upload failed: {message}',
+      'workbench.uploadTooLarge': 'The reference exceeds the {mb}MB limit.',
+      'workbench.configLoadFailed': 'Failed to load image settings: {message}',
+      'workbench.configLoading': 'Loading image settings…',
+      'workbench.compose': 'Generate or edit an image',
+      'workbench.references': 'References',
+      'workbench.referencesEmpty': 'No references selected; this will be a text-to-image request.',
+      'workbench.referencesHint': 'Sent in numbered order. Without references, it is text-to-image.',
+      'workbench.moveUp': 'Move up',
+      'workbench.moveDown': 'Move down',
+      'workbench.removeReference': 'Remove from references',
+      'workbench.prompt': 'Prompt',
+      'workbench.promptPlaceholder': 'Describe the image to generate, or how to change the reference images…',
+      'workbench.model': 'Model',
+      'workbench.modelUnavailable': 'No image model is available.',
+      'workbench.ratio': 'Aspect ratio',
+      'workbench.resolution': 'Resolution',
+      'workbench.size': 'Exact size',
+      'workbench.sizePlaceholder': 'e.g. 1024x1536 or auto',
+      'workbench.quality': 'Quality',
+      'workbench.background': 'Background',
+      'workbench.outputFormat': 'Output format',
+      'workbench.moreOptions': 'More parameters',
+      'workbench.defaultOption': 'Not set',
+      'workbench.defaultOptionHint': 'When left blank, text-to-image uses saved default generation parameters; edits do not apply those defaults.',
+      'workbench.count': 'Count',
+      'workbench.countHint': 'Each image is a separate paid request, submitted sequentially; at most {max}.',
+      'workbench.submit': 'Generate',
+      'workbench.submitting': 'Submitting…',
+      'workbench.submitWaiting': 'Creating task…',
+      'workbench.missingCredentials': 'Configure the YiAI gateway URL and API key in Image settings first.',
+      'workbench.modelListWarning': 'Failed to load the model list; the current model can still be submitted: {message}',
+      'workbench.modeText': 'Text to image',
+      'workbench.modeEditText': 'Image to image · {count} reference images',
+      'workbench.sizeConflict': 'Exact size cannot be combined with an aspect ratio or resolution.',
+      'workbench.promptRequired': 'Enter a prompt.',
+      'workbench.submitFailed': 'Submission failed: {message}',
+      'workbench.storageRequired': 'Could not save the submission record. No request was sent because a retry could cause a duplicate charge. Free some browser storage and try again.',
+      'workbench.retrySame': 'Resend this request',
+      'workbench.retrySameHint': 'Resends the saved request with the same submission ID, never a second paid task. If its outcome is still unknown, check the job record with the CLI first.',
+      'workbench.pendingUnavailable': 'The saved unconfirmed submission is missing its request details and cannot be resent. Keep this record and check it with CLI --job-status; do not start a new submission.',
+      'workbench.paidNotice': 'Submitting calls YiAI generation and may incur charges; every count is a separate request. Paid requests are never retried automatically.',
+      'workbench.maxCountError': 'Count must be a whole number from 1 to {max}.',
+      'workbench.requestFailed': 'Request failed (HTTP {status})',
+      'workbench.invalidResponse': 'The workbench endpoint returned an invalid response.',
+      'workbench.networkFailed': 'Network request failed: {message}',
+      'workbench.jobTitle': 'Task progress',
+      'workbench.jobId': 'Task {id}',
+      'workbench.jobPreparing': 'Creating the task record…',
+      'workbench.jobProgress': 'Completed {done} / {total}',
+      'workbench.jobKeepsRunning': 'The task continues in the background. You can switch views; reopening this session’s workbench resumes status checks.',
+      'workbench.jobInterrupted': 'The task record still shows unfinished items, but this host is no longer running it. Charges may already have occurred; do not retry automatically. Use CLI --job-status to inspect the record.',
+      'workbench.jobPollFailed': 'Failed to check task progress: {message}',
+      'workbench.jobRefresh': 'Check again',
+      'workbench.jobQueryOnly': 'Checking again only reads the task record and never resends an image request.',
+      'workbench.jobMissing': 'Task record not found (HTTP 404). Use CLI --job-status to inspect it.',
+      'workbench.jobHasResults': '{count} saved images have been added to the canvas.',
+      'workbench.jobPartialFailure': 'The task did not fully succeed. Review each item; do not automatically resend unsaved requests.',
+      'workbench.jobPendingDownload': '{count} images still need downloading; use CLI --retry-download for a free recovery.',
+      'workbench.jobSavedAll': '{count} images saved and added to the canvas.',
+      'workbench.jobSavedUnavailable': 'The task record has saved images, but this workbench cannot read them.',
+      'workbench.state.queued': 'Queued',
+      'workbench.state.sending': 'Request sent; awaiting a result',
+      'workbench.state.responded': 'Response received; saving images',
+      'workbench.state.saved': 'Saved',
+      'workbench.state.not-sent': 'Not sent (no charge)',
+      'workbench.state.rejected': 'Gateway rejected the request (HTTP {status}); fix it before trying again',
+      'workbench.state.unknown': 'Status unknown; charges may apply. Do not resend automatically',
+      'workbench.state.billed-not-saved': 'Generated but not fully saved; do not resend automatically',
+      'workbench.state.empty-result': 'Gateway returned no images; charges may apply. Do not resend automatically',
+      'workbench.state.other': 'Status: {state}',
     }
 
     const CSS = `
@@ -526,6 +743,753 @@ window.__ModuleLoader__.load({
   }
   .yiai-imgcfg-actions {
     padding: 10px 12px 12px;
+  }
+}
+.yiai-wb {
+  position: relative;
+  isolation: isolate;
+  /* The host pane does not give this tab a resolvable height; size
+     containment makes the percentage height resolve to the pane instead
+     of growing to fit the canvas and pushing the composer off-screen. */
+  contain: size;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.yiai-wb *,
+.yiai-wb *::before,
+.yiai-wb *::after {
+  box-sizing: border-box;
+}
+.yiai-wb button,
+.yiai-wb input,
+.yiai-wb select,
+.yiai-wb textarea {
+  font: inherit;
+}
+.yiai-wb button {
+  cursor: pointer;
+}
+.yiai-wb button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.yiai-wb :focus-visible {
+  outline: 2px solid var(--dsw-alias-link);
+  outline-offset: 1px;
+}
+.yiai-wb-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+}
+.yiai-wb-heading {
+  flex: 1;
+  min-width: 0;
+}
+.yiai-wb-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
+}
+.yiai-wb-subtitle {
+  margin: 2px 0 0;
+  overflow: hidden;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.yiai-wb-body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(178px, 224px) minmax(0, 1fr) minmax(272px, 322px);
+  min-width: 0;
+  min-height: 0;
+}
+.yiai-wb-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--dsw-alias-bg-layer-1);
+}
+.yiai-wb-library {
+  border-right: 1px solid var(--dsw-alias-border-l1);
+}
+.yiai-wb-composer {
+  overflow-y: auto;
+  border-left: 1px solid var(--dsw-alias-border-l1);
+}
+.yiai-wb-panehead {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 11px 12px 8px;
+}
+.yiai-wb-paneTitle {
+  margin: 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.yiai-wb-count {
+  margin-left: 5px;
+  color: var(--dsw-alias-label-tertiary);
+  font-weight: 400;
+}
+.yiai-wb-libraryList {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  padding: 0 10px 12px;
+  overflow-y: auto;
+}
+.yiai-wb-pad {
+  padding: 0 2px;
+}
+.yiai-wb-lib-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: var(--dsw-radius-lg);
+  background: var(--dsw-alias-bg-layer-2);
+}
+.yiai-wb-lib-thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-bg-base);
+}
+.yiai-wb-lib-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.yiai-wb-broken-label {
+  padding: 4px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  text-align: center;
+}
+.yiai-wb-lib-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 17px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  line-height: 16px;
+}
+.yiai-wb-badge {
+  padding: 0 5px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 999px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  line-height: 16px;
+}
+.yiai-wb-lib-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 5px;
+}
+.yiai-wb .yiai-wb-lib-actions .yiai-wb-button {
+  min-height: 26px;
+  padding: 2px 5px;
+  font-size: 11px;
+}
+.yiai-wb-upload {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px 12px;
+  border-top: 1px solid var(--dsw-alias-border-l1);
+}
+.yiai-wb-file {
+  display: none;
+}
+.yiai-wb-hint {
+  margin: 0;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  line-height: 16px;
+}
+.yiai-wb-warning {
+  margin: 0;
+  color: var(--dsw-alias-state-warn-label);
+  font-size: 12px;
+  line-height: 18px;
+}
+.yiai-wb-success {
+  margin: 0;
+  color: var(--dsw-alias-state-success-primary);
+  font-size: 12px;
+  line-height: 18px;
+}
+.yiai-wb-error {
+  margin: 0;
+  color: var(--dsw-alias-state-error-primary);
+  font-size: 12px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+.yiai-wb-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 3px 9px;
+  border: 1px solid var(--dsw-alias-border-l3);
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.yiai-wb-button-primary {
+  border-color: transparent;
+  background: var(--dsw-alias-button-primary-fill);
+  color: var(--dsw-alias-label-primary-foreground);
+  font-weight: 600;
+}
+.yiai-wb-button-subtle {
+  border-color: transparent;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+}
+.yiai-wb .yiai-wb-button-subtle {
+  min-height: 24px;
+  padding: 1px 4px;
+  font-size: 11px;
+}
+@media (hover: hover) {
+  .yiai-wb-button:hover:not(:disabled) {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+  .yiai-wb-button-primary:hover:not(:disabled) {
+    background: var(--dsw-alias-button-primary-hover);
+  }
+  .yiai-wb-button-subtle:hover:not(:disabled) {
+    background: var(--dsw-alias-interactive-bg-hover);
+    color: var(--dsw-alias-label-primary);
+  }
+}
+.yiai-wb-upload .yiai-wb-button {
+  width: 100%;
+}
+.yiai-wb-spinner {
+  display: inline-block;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--dsw-alias-border-l2);
+  border-top-color: var(--dsw-alias-brand-primary);
+  border-radius: 50%;
+  animation: yiai-wb-spin 0.8s linear infinite;
+}
+@keyframes yiai-wb-spin {
+  to { transform: rotate(360deg); }
+}
+.yiai-wb-working {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+}
+.yiai-wb-canvas {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background-color: var(--dsw-alias-bg-base);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.yiai-wb-canvas.is-panning {
+  cursor: grabbing;
+}
+.yiai-wb-world {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+.yiai-wb-node {
+  position: absolute;
+  overflow: hidden;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-lg);
+  background: var(--dsw-alias-bg-layer-2);
+  cursor: grab;
+  user-select: none;
+}
+.yiai-wb-node:active {
+  cursor: grabbing;
+}
+.yiai-wb-node.is-selected {
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: 2px;
+}
+.yiai-wb-node img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 360px;
+  background: var(--dsw-alias-bg-base);
+  object-fit: contain;
+  pointer-events: none;
+}
+.yiai-wb-node-broken {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 140px;
+  padding: 12px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  text-align: center;
+}
+.yiai-wb-node-caption {
+  display: flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 5px 8px;
+  overflow: hidden;
+  border-top: 1px solid var(--dsw-alias-border-l1);
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  line-height: 16px;
+}
+.yiai-wb-node-caption-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.yiai-wb-canvas-top {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  max-width: calc(100% - 24px);
+  pointer-events: none;
+}
+.yiai-wb-canvas-top > * {
+  pointer-events: auto;
+}
+.yiai-wb-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 5px 7px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-lg);
+  background: var(--dsw-alias-bg-overlay);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 18px;
+}
+.yiai-wb-toolbar-hint {
+  display: block;
+  max-width: 430px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+}
+.yiai-wb-toolbar-error {
+  display: block;
+  max-width: 430px;
+  color: var(--dsw-alias-state-error-primary);
+}
+.yiai-wb-canvas-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 24px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+  pointer-events: none;
+}
+.yiai-wb-canvas-empty strong {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 14px;
+  font-weight: 500;
+}
+.yiai-wb-zoombar {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-lg);
+  background: var(--dsw-alias-bg-overlay);
+}
+.yiai-wb-zoomvalue {
+  min-width: 42px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  text-align: center;
+}
+.yiai-wb-iconbtn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--dsw-radius-sm);
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 13px;
+  line-height: 1;
+}
+@media (hover: hover) {
+  .yiai-wb-iconbtn:hover:not(:disabled) {
+    background: var(--dsw-alias-interactive-bg-hover);
+    color: var(--dsw-alias-label-primary);
+  }
+}
+.yiai-wb .yiai-wb-zoombar .yiai-wb-button {
+  min-height: 24px;
+  padding: 1px 6px;
+  font-size: 11px;
+}
+.yiai-wb-composerBody {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 0 12px 16px;
+}
+.yiai-wb-mode {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 9px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 18px;
+}
+.yiai-wb-mode strong {
+  color: var(--dsw-alias-label-primary);
+  font-weight: 600;
+}
+.yiai-wb-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.yiai-wb-fieldhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.yiai-wb-label {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+}
+.yiai-wb-field select,
+.yiai-wb-field input[type="text"],
+.yiai-wb-field input[type="number"],
+.yiai-wb-field textarea {
+  width: 100%;
+  min-height: 32px;
+  padding: 5px 8px;
+  border: 1px solid var(--dsw-alias-border-l3);
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  font-size: 12px;
+  line-height: 18px;
+}
+.yiai-wb-field textarea {
+  min-height: 102px;
+  resize: vertical;
+  line-height: 1.55;
+}
+.yiai-wb-field input::placeholder,
+.yiai-wb-field textarea::placeholder {
+  color: var(--dsw-alias-label-tertiary);
+}
+.yiai-wb-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+}
+.yiai-wb-details {
+  padding-top: 8px;
+  border-top: 1px solid var(--dsw-alias-border-l1);
+}
+.yiai-wb-details summary {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 18px;
+  cursor: pointer;
+  user-select: none;
+}
+.yiai-wb-details[open] summary {
+  margin-bottom: 8px;
+}
+.yiai-wb-detailsBody {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.yiai-wb-refs {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-bg-layer-2);
+}
+.yiai-wb-ref {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 2px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-bg-layer-1);
+}
+.yiai-wb-ref-index {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  line-height: 1;
+}
+.yiai-wb-ref-thumb {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 4px;
+  background: var(--dsw-alias-bg-base);
+  object-fit: cover;
+}
+.yiai-wb-ref-thumb.is-broken {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--dsw-alias-border-l1);
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+}
+.yiai-wb-ref-actions {
+  display: flex;
+  flex: none;
+  gap: 1px;
+  margin-left: auto;
+}
+.yiai-wb-details .yiai-wb-field,
+.yiai-wb-composerBody > .yiai-wb-field {
+  min-width: 0;
+}
+.yiai-wb-submit {
+  width: 100%;
+  min-height: 34px;
+  font-size: 13px;
+}
+.yiai-wb-job {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-lg);
+  background: var(--dsw-alias-bg-layer-2);
+}
+.yiai-wb-jobHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.yiai-wb-jobTitle {
+  margin: 0;
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 19px;
+}
+.yiai-wb-jobId {
+  margin-top: 1px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  line-height: 16px;
+  word-break: break-all;
+}
+.yiai-wb-progress {
+  height: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--dsw-alias-border-l1);
+}
+.yiai-wb-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--dsw-alias-brand-primary);
+  transition: width 0.2s ease;
+}
+.yiai-wb-jobProgressText {
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  line-height: 16px;
+}
+.yiai-wb-jobList {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.yiai-wb-jobItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 18px;
+}
+.yiai-wb-jobItemNumber {
+  flex: none;
+  color: var(--dsw-alias-label-tertiary);
+}
+.yiai-wb-state-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--dsw-alias-label-tertiary);
+}
+.yiai-wb-state-dot.is-saved {
+  background: var(--dsw-alias-state-success-primary);
+}
+.yiai-wb-state-dot.is-working {
+  background: var(--dsw-alias-brand-primary);
+}
+.yiai-wb-state-dot.is-warning {
+  background: var(--dsw-alias-state-warn-primary);
+}
+.yiai-wb-state-dot.is-error {
+  background: var(--dsw-alias-state-error-primary);
+}
+@media (max-width: 1100px) {
+  .yiai-wb-body {
+    grid-template-columns: minmax(165px, 192px) minmax(0, 1fr) minmax(252px, 288px);
+  }
+}
+@media (max-width: 860px) {
+  .yiai-wb {
+    overflow: auto;
+  }
+  .yiai-wb-body {
+    display: flex;
+    flex-direction: column;
+    overflow: visible;
+  }
+  .yiai-wb-subtitle {
+    display: none;
+  }
+  .yiai-wb-library {
+    flex: none;
+    max-height: 280px;
+    border-right: 0;
+    border-bottom: 1px solid var(--dsw-alias-border-l1);
+  }
+  .yiai-wb-libraryList {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+    align-content: start;
+  }
+  .yiai-wb-upload {
+    padding-top: 8px;
+    padding-bottom: 10px;
+  }
+  .yiai-wb-canvas {
+    flex: none;
+    min-height: 430px;
+  }
+  .yiai-wb-composer {
+    flex: none;
+    overflow: visible;
+    border-top: 1px solid var(--dsw-alias-border-l1);
+    border-left: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .yiai-wb-spinner {
+    animation: none;
+  }
+  .yiai-wb-progress > span {
+    transition: none;
   }
 }
 `
@@ -2108,6 +3072,1547 @@ window.__ModuleLoader__.load({
       )
     }
 
+    const WORKBENCH_STORAGE_PREFIX = 'yiai-tools.workbench.v1:'
+    const WORKBENCH_NODE_WIDTH = 230
+    const WORKBENCH_MIN_SCALE = 0.25
+    const WORKBENCH_MAX_SCALE = 2.5
+    const WORKBENCH_ACTIVE_STATES = new Set(['queued', 'sending', 'responded'])
+    // Only these explicit server responses prove that the guarded submission
+    // did not create a task. Network errors, 5xx and bare HTTP status codes
+    // must keep the submission intent so a retry cannot become a second charge.
+    const WORKBENCH_UNCREATED_CODES = new Set([
+      'invalid_json',
+      'invalid_request',
+      'invalid_prompt',
+      'invalid_count',
+      'invalid_reference',
+      'invalid_submission',
+      'payload_too_large',
+      'reference_not_found',
+      'reference_image_type',
+      'unsupported_media_type',
+      'generation_not_started',
+      'submission_conflict',
+    ])
+    const WORKBENCH_KNOWN_STATES = new Set([
+      'queued',
+      'sending',
+      'responded',
+      'saved',
+      'not-sent',
+      'rejected',
+      'unknown',
+      'billed-not-saved',
+      'empty-result',
+    ])
+    const WORKBENCH_DEFAULT_LIMITS = {
+      maxCount: 4,
+      maxReferenceBytes: 20 * 1024 * 1024,
+      maxLibraryItems: 240,
+    }
+
+    function asPlainObject(value) {
+      return value !== null && typeof value === 'object' && !Array.isArray(value)
+    }
+
+    function finiteNumber(value, fallback) {
+      return typeof value === 'number' && Number.isFinite(value) ? value : fallback
+    }
+
+    function validWorkbenchAssetId(value) {
+      return typeof value === 'string' && /^[a-f0-9]{64}$/.test(value)
+    }
+
+    function sanitizeWorkbenchSubmission(raw) {
+      if (!asPlainObject(raw)
+        || typeof raw.prompt !== 'string'
+        || !raw.prompt.trim()
+        || raw.prompt.length > 16000
+        || !Number.isInteger(raw.count)
+        || raw.count < 1
+        || raw.count > WORKBENCH_DEFAULT_LIMITS.maxCount
+        || !Array.isArray(raw.references)
+        || raw.references.length > 32
+        || raw.references.some((id) => !validWorkbenchAssetId(id))) return null
+      const references = [...new Set(raw.references)]
+      if (references.length !== raw.references.length) return null
+      const payload = { prompt: raw.prompt, count: raw.count, references }
+      for (const field of ['model', 'aspect', 'resolution', 'size', 'quality', 'background', 'outputFormat']) {
+        const value = raw[field]
+        if (value === undefined) continue
+        if (typeof value !== 'string' || !value || value.length > 200 || value.trim() !== value
+          || /[\u0000-\u001f\u007f]/.test(value)) return null
+        payload[field] = value
+      }
+      return payload
+    }
+
+    function newWorkbenchSubmissionId() {
+      const bytes = new Uint8Array(16)
+      globalThis.crypto.getRandomValues(bytes)
+      return `yiai-wb-${Array.from(bytes, (value) => value.toString(16).padStart(2, '0')).join('')}`
+    }
+
+    function clampWorkbenchScale(value) {
+      return Math.min(WORKBENCH_MAX_SCALE, Math.max(WORKBENCH_MIN_SCALE, value))
+    }
+
+    function workbenchRequestUrl(action, sessionId, query = {}) {
+      const params = new URLSearchParams()
+      params.set('action', action)
+      params.set('sessionId', sessionId)
+      for (const [key, value] of Object.entries(query)) {
+        if (value !== undefined && value !== null) params.set(key, String(value))
+      }
+      return `${WORKBENCH_ROUTE}?${params.toString()}`
+    }
+
+    async function workbenchRequest(action, sessionId, options = {}) {
+      const init = {
+        method: options.method || 'GET',
+        cache: 'no-store',
+        signal: options.signal,
+      }
+      if (options.json !== undefined) {
+        init.headers = { 'Content-Type': 'application/json' }
+        init.body = JSON.stringify(options.json)
+      } else if (options.body !== undefined) {
+        init.headers = options.headers || {}
+        init.body = options.body
+      }
+      let response
+      try {
+        response = await fetch(workbenchRequestUrl(action, sessionId, options.query), init)
+      } catch (error) {
+        if (error?.name === 'AbortError') throw error
+        const networkError = new Error(error?.message || String(error))
+        networkError.network = true
+        throw networkError
+      }
+      let data = null
+      try {
+        data = await response.json()
+      } catch {
+        data = null
+      }
+      if (!response.ok) {
+        const error = new Error((data && typeof data.error === 'string' && data.error) || `HTTP ${response.status}`)
+        error.status = response.status
+        error.code = data?.code
+        throw error
+      }
+      if (!data || typeof data !== 'object' || Array.isArray(data)) {
+        const error = new Error('Invalid workbench response')
+        error.invalidResponse = true
+        throw error
+      }
+      return data
+    }
+
+    function workbenchErrorText(error, tr) {
+      if (error?.invalidResponse) return tr('workbench.invalidResponse')
+      if (error?.status === 401) return tr('imageConfig.sessionUnauthorized')
+      if (error?.status) return error.message || tr('workbench.requestFailed', { status: error.status })
+      if (error?.network) return tr('workbench.networkFailed', { message: error.message })
+      return error?.message || tr('workbench.requestFailed', { status: '?' })
+    }
+
+    function defaultWorkbenchState() {
+      return {
+        version: 1,
+        nodes: [],
+        viewport: { x: 48, y: 48, scale: 1 },
+        references: [],
+        pendingJob: null,
+      }
+    }
+
+    function sanitizeWorkbenchLineage(raw) {
+      if (!asPlainObject(raw)) return null
+      if (typeof raw.jobId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(raw.jobId)) return null
+      return {
+        jobId: raw.jobId,
+        references: uniqueStrings(asArray(raw.references).filter(validWorkbenchAssetId)),
+        prompt: typeof raw.prompt === 'string' ? raw.prompt.slice(0, 16000) : '',
+      }
+    }
+
+    function sanitizeWorkbenchState(raw) {
+      const empty = defaultWorkbenchState()
+      if (!asPlainObject(raw) || raw.version !== 1) return empty
+      const nodes = []
+      const seen = new Set()
+      for (const value of asArray(raw.nodes).slice(0, 500)) {
+        if (!asPlainObject(value) || !validWorkbenchAssetId(value.assetId) || seen.has(value.assetId)) continue
+        seen.add(value.assetId)
+        nodes.push({
+          assetId: value.assetId,
+          x: finiteNumber(value.x, 0),
+          y: finiteNumber(value.y, 0),
+          mime: typeof value.mime === 'string' ? value.mime.slice(0, 80) : '',
+          bytes: Math.max(0, finiteNumber(value.bytes, 0)),
+          createdAt: typeof value.createdAt === 'string' ? value.createdAt.slice(0, 80) : '',
+          source: value.source === 'upload' ? 'upload' : 'generated',
+          canReference: Boolean(value.canReference),
+          lineage: sanitizeWorkbenchLineage(value.lineage),
+        })
+      }
+      const knownIds = new Set(nodes.map((node) => node.assetId))
+      const references = uniqueStrings(asArray(raw.references).filter((id) => validWorkbenchAssetId(id) && knownIds.has(id)))
+      let pendingJob = null
+      const pending = raw.pendingJob
+      if (asPlainObject(pending)
+        && typeof pending.jobId === 'string'
+        && /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(pending.jobId)) {
+        pendingJob = {
+          jobId: pending.jobId,
+          references: uniqueStrings(asArray(pending.references).filter(validWorkbenchAssetId)),
+          prompt: typeof pending.prompt === 'string' ? pending.prompt.slice(0, 16000) : '',
+          createdAt: typeof pending.createdAt === 'string' ? pending.createdAt.slice(0, 80) : '',
+          sessionId: typeof pending.sessionId === 'string' ? pending.sessionId.slice(0, 512) : '',
+          payload: sanitizeWorkbenchSubmission(pending.payload),
+        }
+      }
+      const rawViewport = asPlainObject(raw.viewport) ? raw.viewport : {}
+      return {
+        version: 1,
+        nodes,
+        viewport: {
+          x: finiteNumber(rawViewport.x, empty.viewport.x),
+          y: finiteNumber(rawViewport.y, empty.viewport.y),
+          scale: clampWorkbenchScale(finiteNumber(rawViewport.scale, 1)),
+        },
+        references,
+        pendingJob,
+      }
+    }
+
+    function loadWorkbenchState(sessionId) {
+      try {
+        const text = window.localStorage.getItem(WORKBENCH_STORAGE_PREFIX + sessionId)
+        if (!text) return defaultWorkbenchState()
+        const state = sanitizeWorkbenchState(JSON.parse(text))
+        if (state.pendingJob) state.pendingJob.sessionId = sessionId
+        return state
+      } catch {
+        return defaultWorkbenchState()
+      }
+    }
+
+    function saveWorkbenchState(sessionId, state) {
+      try {
+        window.localStorage.setItem(WORKBENCH_STORAGE_PREFIX + sessionId, JSON.stringify(state))
+        return true
+      } catch {
+        // Local storage may be unavailable or full; generated files still live on disk.
+        return false
+      }
+    }
+
+    function workbenchNodeFromAsset(asset, x, y, lineage) {
+      return {
+        assetId: asset.id,
+        x,
+        y,
+        mime: typeof asset.mime === 'string' ? asset.mime : '',
+        bytes: finiteNumber(asset.bytes, 0),
+        createdAt: typeof asset.createdAt === 'string' ? asset.createdAt : '',
+        source: asset.source === 'upload' ? 'upload' : 'generated',
+        canReference: Boolean(asset.canReference),
+        lineage: sanitizeWorkbenchLineage(lineage),
+      }
+    }
+
+    function workbenchPlacement(state, rect) {
+      const scale = state.viewport.scale || 1
+      const width = rect && rect.width > 0 ? rect.width : 760
+      const height = rect && rect.height > 0 ? rect.height : 500
+      const centerX = (width / 2 - state.viewport.x) / scale - WORKBENCH_NODE_WIDTH / 2
+      const centerY = (height / 2 - state.viewport.y) / scale - 90
+      const step = ((state.nodes.length % 7) - 3) * 16
+      return { x: centerX + step, y: centerY + step }
+    }
+
+    function appendAssetToCanvas(state, asset, rect, { lineage = null, asReference = false } = {}) {
+      let nodes = state.nodes
+      let references = state.references
+      let changed = false
+      if (!nodes.some((node) => node.assetId === asset.id)) {
+        const placement = workbenchPlacement(state, rect)
+        nodes = [...nodes, workbenchNodeFromAsset(asset, placement.x, placement.y, lineage)]
+        changed = true
+      }
+      if (asReference && asset.canReference && !references.includes(asset.id)) {
+        references = [...references, asset.id]
+        changed = true
+      }
+      return changed ? { ...state, nodes, references } : state
+    }
+
+    function workbenchStateLabel(item, tr) {
+      const state = item?.state
+      if (state === 'rejected') return tr('workbench.state.rejected', { status: item.httpStatus || '?' })
+      if (WORKBENCH_KNOWN_STATES.has(state)) return tr(`workbench.state.${state}`)
+      return tr('workbench.state.other', { state: typeof state === 'string' ? state : 'unknown' })
+    }
+
+    function workbenchStateClass(state) {
+      if (state === 'saved') return ' is-saved'
+      if (WORKBENCH_ACTIVE_STATES.has(state)) return ' is-working'
+      if (state === 'rejected' || state === 'billed-not-saved' || state === 'empty-result') return ' is-error'
+      if (state === 'unknown' || state === 'not-sent') return ' is-warning'
+      return ''
+    }
+
+    function workbenchJobErrorText(error, tr) {
+      if (error?.status === 404) return tr('workbench.jobMissing')
+      return workbenchErrorText(error, tr)
+    }
+
+    function WorkbenchView({ sessionId, t }) {
+      const tr = typeof t === 'function' ? t : (key) => key
+      const [canvas, setCanvas] = useState(() => loadWorkbenchState(sessionId))
+      const [library, setLibrary] = useState([])
+      const [libraryTotal, setLibraryTotal] = useState(0)
+      const [libraryTruncated, setLibraryTruncated] = useState(false)
+      const [limits, setLimits] = useState(WORKBENCH_DEFAULT_LIMITS)
+      const [libraryLoading, setLibraryLoading] = useState(true)
+      const [libraryError, setLibraryError] = useState(null)
+      const [refreshing, setRefreshing] = useState(false)
+      const [config, setConfig] = useState(null)
+      const [configLoading, setConfigLoading] = useState(true)
+      const [configError, setConfigError] = useState(null)
+      const [form, setForm] = useState({
+        model: '',
+        aspect: '',
+        resolution: '',
+        size: '',
+        quality: '',
+        background: '',
+        outputFormat: '',
+        count: '1',
+      })
+      const [prompt, setPrompt] = useState('')
+      const [selected, setSelected] = useState([])
+      const [broken, setBroken] = useState(() => new Set())
+      const [actionError, setActionError] = useState(null)
+      const [uploadError, setUploadError] = useState(null)
+      const [uploading, setUploading] = useState(false)
+      const [submitError, setSubmitError] = useState(null)
+      const [submitting, setSubmitting] = useState(false)
+      const [job, setJob] = useState(null)
+      const [jobError, setJobError] = useState(null)
+      const [pollNonce, setPollNonce] = useState(0)
+      const [panning, setPanning] = useState(false)
+      const canvasRef = useRef(null)
+      const dragRef = useRef(null)
+      const fileInputRef = useRef(null)
+      const libraryAbortRef = useRef(null)
+      const configAbortRef = useRef(null)
+      const submitTokenRef = useRef(null)
+      const sessionRef = useRef(sessionId)
+      sessionRef.current = sessionId
+
+      const pending = canvas.pendingJob && canvas.pendingJob.sessionId === sessionId ? canvas.pendingJob : null
+      const pendingJobId = pending ? pending.jobId : null
+      const modelOptions = config ? modelOptionsFor(config) : []
+      const selectedModel = form.model || config?.defaultModel || ''
+      const profile = config ? profileFor(config, profileIdForModel(config, selectedModel)) : FALLBACK_PROFILE
+      const refCount = canvas.references.length
+      const maxCount = Number.isInteger(limits.maxCount) && limits.maxCount > 0 ? limits.maxCount : WORKBENCH_DEFAULT_LIMITS.maxCount
+      const maxReferenceBytes = Number.isFinite(limits.maxReferenceBytes) && limits.maxReferenceBytes > 0
+        ? limits.maxReferenceBytes
+        : WORKBENCH_DEFAULT_LIMITS.maxReferenceBytes
+      const countValue = Number(form.count)
+      const countValid = Number.isInteger(countValue) && countValue >= 1 && countValue <= maxCount
+      const sizeConflict = Boolean(form.size.trim()) && Boolean(form.aspect || form.resolution)
+      const configReady = Boolean(config && config.hasBase && config.hasApiKey)
+      const nodeById = new Map(canvas.nodes.map((node) => [node.assetId, node]))
+
+      function markBroken(assetId) {
+        setBroken((current) => {
+          if (current.has(assetId)) return current
+          const next = new Set(current)
+          next.add(assetId)
+          return next
+        })
+      }
+
+      async function refreshLibrary() {
+        libraryAbortRef.current?.abort()
+        const controller = new AbortController()
+        libraryAbortRef.current = controller
+        setRefreshing(true)
+        if (library.length === 0) setLibraryLoading(true)
+        try {
+          const data = await workbenchRequest('library', sessionId, { signal: controller.signal })
+          if (controller.signal.aborted) return
+          setLibrary(asArray(data.items).filter((item) => item && validWorkbenchAssetId(item.id)))
+          setLibraryTotal(Number.isInteger(data.total) ? data.total : 0)
+          setLibraryTruncated(Boolean(data.truncated))
+          if (asPlainObject(data.limits)) {
+            setLimits({
+              maxCount: Number.isInteger(data.limits.maxCount) ? data.limits.maxCount : WORKBENCH_DEFAULT_LIMITS.maxCount,
+              maxReferenceBytes: Number.isFinite(data.limits.maxReferenceBytes)
+                ? data.limits.maxReferenceBytes
+                : WORKBENCH_DEFAULT_LIMITS.maxReferenceBytes,
+              maxLibraryItems: Number.isInteger(data.limits.maxLibraryItems)
+                ? data.limits.maxLibraryItems
+                : WORKBENCH_DEFAULT_LIMITS.maxLibraryItems,
+            })
+          }
+          setLibraryError(null)
+          setBroken(new Set())
+        } catch (error) {
+          if (error?.name === 'AbortError') return
+          setLibraryError(tr('workbench.libraryLoadFailed', { message: workbenchErrorText(error, tr) }))
+        } finally {
+          if (!controller.signal.aborted) {
+            setRefreshing(false)
+            setLibraryLoading(false)
+          }
+        }
+      }
+
+      async function loadConfigData() {
+        configAbortRef.current?.abort()
+        const controller = new AbortController()
+        configAbortRef.current = controller
+        setConfigLoading(true)
+        try {
+          const response = await fetch(CONFIG_ROUTE, { cache: 'no-store', signal: controller.signal })
+          let data = null
+          try {
+            data = await response.json()
+          } catch {
+            data = null
+          }
+          if (!response.ok || !asPlainObject(data)) {
+            const error = new Error((data && typeof data.error === 'string' && data.error) || `HTTP ${response.status}`)
+            error.status = response.status
+            throw error
+          }
+          if (controller.signal.aborted) return
+          setConfig(data)
+          setConfigError(null)
+          setForm((current) => {
+            if (current.model) return current
+            const firstModel = data.defaultModel || asArray(data.models)[0]?.id || ''
+            return { ...current, model: firstModel }
+          })
+        } catch (error) {
+          if (error?.name === 'AbortError') return
+          setConfigError(tr('workbench.configLoadFailed', { message: workbenchErrorText(error, tr) }))
+        } finally {
+          if (!controller.signal.aborted) setConfigLoading(false)
+        }
+      }
+
+      function refreshAll() {
+        setActionError(null)
+        void refreshLibrary()
+        void loadConfigData()
+      }
+
+      function handleModelChange(event) {
+        const model = event.target.value
+        setForm((current) => ({
+          ...current,
+          model,
+          aspect: '',
+          resolution: '',
+          size: '',
+          quality: '',
+          background: '',
+          outputFormat: '',
+        }))
+      }
+
+      function handleFieldChange(field, value) {
+        setForm((current) => {
+          const next = { ...current, [field]: value }
+          if ((field === 'aspect' || field === 'resolution') && value) {
+            next.size = ''
+          }
+          if (field === 'size' && value.trim()) {
+            next.aspect = ''
+            next.resolution = ''
+          }
+          if (field === 'background' && value === 'transparent') {
+            const allowed = asArray(profile.transparentOutputFormats)
+            if (next.outputFormat && allowed.length > 0 && !allowed.includes(next.outputFormat)) {
+              next.outputFormat = allowed.includes('png') ? 'png' : ''
+            }
+          }
+          return next
+        })
+      }
+
+      function handleSelectedPointerDown(event, assetId) {
+        if (event.button !== 0) return
+        event.stopPropagation()
+        const additive = event.shiftKey || event.ctrlKey || event.metaKey
+        setSelected((current) => {
+          if (!additive) return [assetId]
+          return current.includes(assetId) ? current.filter((id) => id !== assetId) : [...current, assetId]
+        })
+        const node = nodeById.get(assetId)
+        if (!node) return
+        dragRef.current = {
+          kind: 'node',
+          assetId,
+          pointerId: event.pointerId,
+          startX: event.clientX,
+          startY: event.clientY,
+          originX: node.x,
+          originY: node.y,
+          scale: canvas.viewport.scale,
+          capture: event.currentTarget,
+          moved: false,
+        }
+        try {
+          event.currentTarget.setPointerCapture?.(event.pointerId)
+        } catch {
+          // Pointer capture is optional; pointer events still bubble while inside the canvas.
+        }
+      }
+
+      function handleNodeKeyDown(event, assetId) {
+        if (event.key !== 'Enter' && event.key !== ' ') return
+        event.preventDefault()
+        const additive = event.shiftKey || event.ctrlKey || event.metaKey
+        setSelected((current) => {
+          if (!additive) return [assetId]
+          return current.includes(assetId) ? current.filter((id) => id !== assetId) : [...current, assetId]
+        })
+      }
+
+      function handleCanvasPointerDown(event) {
+        if (event.button !== 0) return
+        event.preventDefault()
+        setSelected([])
+        setPanning(true)
+        dragRef.current = {
+          kind: 'pan',
+          pointerId: event.pointerId,
+          startX: event.clientX,
+          startY: event.clientY,
+          originX: canvas.viewport.x,
+          originY: canvas.viewport.y,
+          capture: event.currentTarget,
+          moved: false,
+        }
+        try {
+          event.currentTarget.setPointerCapture?.(event.pointerId)
+        } catch {
+          // Pointer capture is optional.
+        }
+      }
+
+      function handlePointerMove(event) {
+        const drag = dragRef.current
+        if (!drag || drag.pointerId !== event.pointerId) return
+        const dx = event.clientX - drag.startX
+        const dy = event.clientY - drag.startY
+        if (!drag.moved && Math.abs(dx) + Math.abs(dy) <= 2) return
+        drag.moved = true
+        if (drag.kind === 'node') {
+          setCanvas((current) => ({
+            ...current,
+            nodes: current.nodes.map((node) => (
+              node.assetId === drag.assetId
+                ? { ...node, x: drag.originX + dx / drag.scale, y: drag.originY + dy / drag.scale }
+                : node
+            )),
+          }))
+          return
+        }
+        setCanvas((current) => ({
+          ...current,
+          viewport: { ...current.viewport, x: drag.originX + dx, y: drag.originY + dy },
+        }))
+      }
+
+      function endPointerDrag(event) {
+        const drag = dragRef.current
+        if (!drag || drag.pointerId !== event.pointerId) return
+        dragRef.current = null
+        try {
+          if (drag.capture?.hasPointerCapture?.(event.pointerId)) {
+            drag.capture.releasePointerCapture(event.pointerId)
+          }
+        } catch {
+          // Ignore a capture that was already released by the browser.
+        }
+        if (drag.kind === 'pan') setPanning(false)
+      }
+
+      function stopCanvasPointer(event) {
+        event.stopPropagation()
+      }
+
+      function zoomWorkbenchAtCenter(factor) {
+        const rect = canvasRef.current?.getBoundingClientRect()
+        const centerX = rect ? rect.width / 2 : 400
+        const centerY = rect ? rect.height / 2 : 300
+        setCanvas((current) => {
+          const scale = current.viewport.scale
+          const nextScale = clampWorkbenchScale(scale * factor)
+          if (nextScale === scale) return current
+          const worldX = (centerX - current.viewport.x) / scale
+          const worldY = (centerY - current.viewport.y) / scale
+          return {
+            ...current,
+            viewport: {
+              scale: nextScale,
+              x: centerX - worldX * nextScale,
+              y: centerY - worldY * nextScale,
+            },
+          }
+        })
+      }
+
+      function resetWorkbenchView() {
+        setCanvas((current) => ({ ...current, viewport: { x: 48, y: 48, scale: 1 } }))
+      }
+
+      function fitWorkbenchView() {
+        const element = canvasRef.current
+        if (!element) return
+        const rect = element.getBoundingClientRect()
+        const nodes = element.querySelectorAll('[data-yiai-node="true"]')
+        if (!rect.width || !rect.height || nodes.length === 0) {
+          resetWorkbenchView()
+          return
+        }
+        let minX = Infinity
+        let minY = Infinity
+        let maxX = -Infinity
+        let maxY = -Infinity
+        for (const node of nodes) {
+          const x = node.offsetLeft
+          const y = node.offsetTop
+          const width = node.offsetWidth || WORKBENCH_NODE_WIDTH
+          const height = node.offsetHeight || 120
+          minX = Math.min(minX, x)
+          minY = Math.min(minY, y)
+          maxX = Math.max(maxX, x + width)
+          maxY = Math.max(maxY, y + height)
+        }
+        const boxWidth = Math.max(1, maxX - minX)
+        const boxHeight = Math.max(1, maxY - minY)
+        const padding = 56
+        const scale = clampWorkbenchScale(Math.min(
+          1,
+          Math.max(0.01, (rect.width - padding * 2) / boxWidth),
+          Math.max(0.01, (rect.height - padding * 2) / boxHeight),
+        ))
+        setCanvas((current) => ({
+          ...current,
+          viewport: {
+            scale,
+            x: (rect.width - boxWidth * scale) / 2 - minX * scale,
+            y: (rect.height - boxHeight * scale) / 2 - minY * scale,
+          },
+        }))
+      }
+
+      function removeSelectedNodes() {
+        const removing = new Set(selected)
+        if (removing.size === 0) return
+        setCanvas((current) => ({
+          ...current,
+          nodes: current.nodes.filter((node) => !removing.has(node.assetId)),
+          references: current.references.filter((id) => !removing.has(id)),
+        }))
+        setSelected([])
+      }
+
+      function addSelectedAsReferences() {
+        const additions = []
+        let unsupported = false
+        for (const assetId of selected) {
+          const node = nodeById.get(assetId)
+          if (!node) continue
+          if (!node.canReference) {
+            unsupported = true
+            continue
+          }
+          if (!canvas.references.includes(assetId) && !additions.includes(assetId)) additions.push(assetId)
+        }
+        if (additions.length > 0) {
+          setCanvas((current) => {
+            const references = [...current.references]
+            for (const assetId of additions) {
+              if (!references.includes(assetId)) references.push(assetId)
+            }
+            return { ...current, references }
+          })
+        }
+        setActionError(unsupported ? tr('workbench.unsupportedReference') : null)
+      }
+
+      function moveReference(index, delta) {
+        setCanvas((current) => {
+          const target = index + delta
+          if (index < 0 || target < 0 || index >= current.references.length || target >= current.references.length) return current
+          const references = [...current.references]
+          const moved = references[index]
+          references[index] = references[target]
+          references[target] = moved
+          return { ...current, references }
+        })
+      }
+
+      function removeReference(assetId) {
+        setCanvas((current) => ({
+          ...current,
+          references: current.references.filter((id) => id !== assetId),
+        }))
+      }
+
+      function addAssetToCanvas(asset) {
+        const rect = canvasRef.current?.getBoundingClientRect()
+        setCanvas((current) => appendAssetToCanvas(current, asset, rect))
+        setActionError(null)
+      }
+
+      function addAssetAsReference(asset) {
+        if (!asset.canReference) {
+          setActionError(tr('workbench.unsupportedReference'))
+          return
+        }
+        const rect = canvasRef.current?.getBoundingClientRect()
+        setCanvas((current) => appendAssetToCanvas(current, asset, rect, { asReference: true }))
+        setActionError(null)
+      }
+
+      async function uploadReferenceFile(file) {
+        if (!file) return
+        setUploadError(null)
+        if (file.size > maxReferenceBytes) {
+          setUploadError(tr('workbench.uploadTooLarge', { mb: Math.round(maxReferenceBytes / 1048576) }))
+          return
+        }
+        const requestSession = sessionId
+        setUploading(true)
+        try {
+          const data = await workbenchRequest('reference', requestSession, {
+            method: 'POST',
+            body: file,
+            headers: { 'Content-Type': file.type || 'application/octet-stream' },
+          })
+          if (sessionRef.current !== requestSession) return
+          const asset = data.asset
+          if (!asset || !validWorkbenchAssetId(asset.id)) {
+            const error = new Error('Invalid reference response')
+            error.invalidResponse = true
+            throw error
+          }
+          const rect = canvasRef.current?.getBoundingClientRect()
+          setCanvas((current) => appendAssetToCanvas(current, asset, rect, { asReference: true }))
+          setActionError(null)
+          await refreshLibrary()
+        } catch (error) {
+          if (sessionRef.current !== requestSession || error?.name === 'AbortError') return
+          setUploadError(tr('workbench.uploadFailed', { message: workbenchErrorText(error, tr) }))
+        } finally {
+          if (sessionRef.current === requestSession) setUploading(false)
+        }
+      }
+
+      function handleFileChange(event) {
+        const file = event.target.files && event.target.files[0]
+        event.target.value = ''
+        if (file) void uploadReferenceFile(file)
+      }
+
+      async function handleSubmit() {
+        if (submitTokenRef.current) return
+        setSubmitError(null)
+        let requestSession = sessionId
+        let submissionId
+        let payload
+        if (pending) {
+          if (!pending.payload) {
+            setSubmitError(tr('workbench.pendingUnavailable'))
+            return
+          }
+          // Only the exact persisted snapshot is resent, always with its
+          // original id. Editing the form cannot silently alter this attempt.
+          requestSession = pending.sessionId
+          submissionId = pending.jobId
+          payload = { submissionId, ...pending.payload }
+          setPollNonce((value) => value + 1)
+        } else {
+          if (!prompt.trim()) {
+            setSubmitError(tr('workbench.promptRequired'))
+            return
+          }
+          if (!countValid) {
+            setSubmitError(tr('workbench.maxCountError', { max: maxCount }))
+            return
+          }
+          if (sizeConflict) {
+            setSubmitError(tr('workbench.sizeConflict'))
+            return
+          }
+          if (!configReady) {
+            setSubmitError(tr('workbench.missingCredentials'))
+            return
+          }
+          const submittedPrompt = prompt
+          const submittedReferences = [...canvas.references]
+          submissionId = newWorkbenchSubmissionId()
+          payload = {
+            submissionId,
+            prompt: submittedPrompt,
+            count: countValue,
+            references: submittedReferences,
+          }
+          const model = form.model.trim()
+          if (model) payload.model = model
+          for (const field of ['aspect', 'resolution', 'size', 'quality', 'background', 'outputFormat']) {
+            const value = form[field].trim()
+            if (value) payload[field] = value
+          }
+          const nextCanvas = {
+            ...canvas,
+            pendingJob: {
+              jobId: submissionId,
+              references: submittedReferences,
+              prompt: submittedPrompt,
+              createdAt: new Date().toISOString(),
+              sessionId: requestSession,
+              payload: sanitizeWorkbenchSubmission(payload),
+            },
+          }
+          // Persist the request before the paid POST. A lost response, reload
+          // or session switch must never make the same click look unsubmitted.
+          if (!saveWorkbenchState(requestSession, nextCanvas)) {
+            setSubmitError(tr('workbench.storageRequired'))
+            return
+          }
+          setCanvas(nextCanvas)
+        }
+        const token = {}
+        submitTokenRef.current = token
+        setJob(null)
+        setJobError(null)
+        setSubmitting(true)
+        try {
+          const data = await workbenchRequest('jobs', requestSession, { method: 'POST', json: payload })
+          if (sessionRef.current !== requestSession) return
+          if (!data || data.jobId !== submissionId) {
+            const error = new Error('Invalid submit response')
+            error.invalidResponse = true
+            throw error
+          }
+        } catch (error) {
+          if (sessionRef.current !== requestSession) return
+          // Only an explicit pre-creation error code proves that no task
+          // exists. A bare HTTP status from a proxy or an unknown error must
+          // keep the guarded intent so resubmission cannot become a new charge.
+          if (WORKBENCH_UNCREATED_CODES.has(error?.code)) {
+            setCanvas((current) => {
+              if (current.pendingJob?.jobId !== submissionId) return current
+              return { ...current, pendingJob: null }
+            })
+          }
+          setSubmitError(tr('workbench.submitFailed', { message: workbenchErrorText(error, tr) }))
+        } finally {
+          if (submitTokenRef.current === token) {
+            submitTokenRef.current = null
+            if (sessionRef.current === requestSession) setSubmitting(false)
+          }
+        }
+      }
+
+      useEffect(() => {
+        setCanvas(loadWorkbenchState(sessionId))
+        setSelected([])
+        setBroken(new Set())
+        setActionError(null)
+        setUploadError(null)
+        setSubmitError(null)
+        setJob(null)
+        setJobError(null)
+        setLibrary([])
+        setLibraryTotal(0)
+        setLibraryTruncated(false)
+        setLibraryError(null)
+        setConfig(null)
+        setConfigError(null)
+        setConfigLoading(true)
+        setRefreshing(false)
+        setLibraryLoading(true)
+        setUploading(false)
+        setSubmitting(false)
+        submitTokenRef.current = null
+        setForm({
+          model: '',
+          aspect: '',
+          resolution: '',
+          size: '',
+          quality: '',
+          background: '',
+          outputFormat: '',
+          count: '1',
+        })
+        void refreshLibrary()
+        void loadConfigData()
+        return () => {
+          libraryAbortRef.current?.abort()
+          configAbortRef.current?.abort()
+        }
+      }, [sessionId])
+
+      useEffect(() => {
+        const timer = setTimeout(() => {
+          saveWorkbenchState(sessionId, canvas)
+        }, 160)
+        return () => clearTimeout(timer)
+      }, [sessionId, canvas])
+
+      useEffect(() => {
+        const element = canvasRef.current
+        if (!element) return undefined
+        function onWheel(event) {
+          event.preventDefault()
+          const rect = element.getBoundingClientRect()
+          const localX = event.clientX - rect.left
+          const localY = event.clientY - rect.top
+          const factor = Math.exp(-event.deltaY * 0.0012)
+          setCanvas((current) => {
+            const scale = current.viewport.scale
+            const nextScale = clampWorkbenchScale(scale * factor)
+            if (nextScale === scale) return current
+            const worldX = (localX - current.viewport.x) / scale
+            const worldY = (localY - current.viewport.y) / scale
+            return {
+              ...current,
+              viewport: {
+                scale: nextScale,
+                x: localX - worldX * nextScale,
+                y: localY - worldY * nextScale,
+              },
+            }
+          })
+        }
+        element.addEventListener('wheel', onWheel, { passive: false })
+        return () => element.removeEventListener('wheel', onWheel)
+      }, [])
+
+      useEffect(() => {
+        if (!pending) return undefined
+        let cancelled = false
+        let timer
+        let controller
+        const meta = pending
+
+        const finish = (state) => {
+          if (cancelled) return
+          setJob(state)
+          setCanvas((current) => {
+            if (!current.pendingJob || current.pendingJob.jobId !== meta.jobId) return current
+            const rect = canvasRef.current?.getBoundingClientRect()
+            let nodes = [...current.nodes]
+            for (const item of asArray(state.items)) {
+              for (const asset of asArray(item.assets)) {
+                if (!asset || !validWorkbenchAssetId(asset.id)) continue
+                if (nodes.some((node) => node.assetId === asset.id)) continue
+                const placement = workbenchPlacement({ ...current, nodes }, rect)
+                nodes.push(workbenchNodeFromAsset(asset, placement.x, placement.y, {
+                  jobId: meta.jobId,
+                  references: meta.references,
+                  prompt: meta.prompt,
+                }))
+              }
+            }
+            return { ...current, nodes, pendingJob: null }
+          })
+          if (asArray(state.items).some((item) => asArray(item.assets).length > 0)) {
+            void refreshLibrary()
+          }
+        }
+
+        async function poll() {
+          if (cancelled) return
+          controller = new AbortController()
+          try {
+            const state = await workbenchRequest('job', sessionId, {
+              query: { jobId: meta.jobId },
+              signal: controller.signal,
+            })
+            if (cancelled) return
+            setJob(state)
+            setJobError(null)
+            if (state.active && !state.interrupted) {
+              timer = setTimeout(() => { void poll() }, 1400)
+              return
+            }
+            finish(state)
+          } catch (error) {
+            if (cancelled || error?.name === 'AbortError') return
+            setJobError(workbenchJobErrorText(error, tr))
+            if (error?.status === 401 || error?.status === 403) return
+            if (error?.status === 404) {
+              const startedAt = Date.parse(meta.createdAt)
+              if (!Number.isFinite(startedAt) || Date.now() - startedAt > 20_000) return
+            }
+            timer = setTimeout(() => { void poll() }, 1800)
+          }
+        }
+
+        void poll()
+        return () => {
+          cancelled = true
+          controller?.abort()
+          if (timer !== undefined) clearTimeout(timer)
+        }
+      }, [sessionId, pendingJobId, pollNonce])
+
+      function selectField(key, label, values, value) {
+        return h('label', { className: 'yiai-wb-field', key },
+          h('span', { className: 'yiai-wb-label' }, label),
+          h('select', {
+            value,
+            onChange: (event) => handleFieldChange(key, event.target.value),
+          },
+          h('option', { value: '' }, tr('workbench.defaultOption')),
+          ...values.map((entry) => h('option', { key: entry, value: entry }, entry)),
+          ),
+        )
+      }
+
+      function renderLibraryItem(item) {
+        const onCanvas = canvas.nodes.some((node) => node.assetId === item.id)
+        const thumbnail = broken.has(item.id)
+          ? h('span', { className: 'yiai-wb-broken-label' }, tr('workbench.imageUnavailable'))
+          : h('img', {
+            src: workbenchRequestUrl('asset', sessionId, { id: item.id }),
+            alt: '',
+            loading: 'lazy',
+            draggable: false,
+            onError: () => markBroken(item.id),
+          })
+        return h('article', { className: 'yiai-wb-lib-item', key: item.id },
+          h('div', { className: 'yiai-wb-lib-thumb' }, thumbnail),
+          h('div', { className: 'yiai-wb-lib-meta' },
+            h('span', { className: 'yiai-wb-badge' }, item.source === 'upload' ? tr('workbench.sourceUpload') : tr('workbench.sourceGenerated')),
+          ),
+          h('div', { className: 'yiai-wb-lib-actions' },
+            h('button', {
+              type: 'button',
+              className: 'yiai-wb-button',
+              disabled: onCanvas,
+              onClick: () => addAssetToCanvas(item),
+            }, onCanvas ? tr('workbench.alreadyOnCanvas') : tr('workbench.addToCanvas')),
+            h('button', {
+              type: 'button',
+              className: 'yiai-wb-button',
+              disabled: !item.canReference,
+              title: item.canReference ? undefined : tr('workbench.referenceNotEligible'),
+              onClick: () => addAssetAsReference(item),
+            }, tr('workbench.addAsReference')),
+          ),
+        )
+      }
+
+      function renderCanvasNode(node, index) {
+        const unavailable = broken.has(node.assetId)
+        const isSelected = selected.includes(node.assetId)
+        const sourceLabel = node.source === 'upload' ? tr('workbench.sourceUpload') : tr('workbench.sourceGenerated')
+        const caption = node.lineage && node.lineage.references.length > 0
+          ? `${sourceLabel} · ${tr('workbench.imageReferenceCount', { count: node.lineage.references.length })}`
+          : sourceLabel
+        return h('div', {
+          key: node.assetId,
+          'data-yiai-node': 'true',
+          className: `yiai-wb-node${isSelected ? ' is-selected' : ''}`,
+          style: { left: node.x, top: node.y, width: WORKBENCH_NODE_WIDTH, zIndex: index + 1 },
+          tabIndex: 0,
+          role: 'button',
+          'aria-label': tr('workbench.selectAsset'),
+          'aria-pressed': isSelected,
+          title: node.lineage?.prompt || undefined,
+          onPointerDown: (event) => handleSelectedPointerDown(event, node.assetId),
+          onKeyDown: (event) => handleNodeKeyDown(event, node.assetId),
+        },
+        unavailable
+          ? h('div', { className: 'yiai-wb-node-broken' }, tr('workbench.imageUnavailable'))
+          : h('img', {
+            src: workbenchRequestUrl('asset', sessionId, { id: node.assetId }),
+            alt: tr('workbench.assetAlt'),
+            draggable: false,
+            onError: () => markBroken(node.assetId),
+          }),
+        h('div', { className: 'yiai-wb-node-caption' },
+          h('span', { className: 'yiai-wb-node-caption-text' }, caption),
+        ),
+        )
+      }
+
+      function renderJobCard() {
+        if (!job && !pending) return null
+        const items = job ? asArray(job.items) : []
+        const total = items.length
+        const completed = items.filter((item) => !WORKBENCH_ACTIVE_STATES.has(item.state)).length
+        const percent = total > 0 ? Math.round((completed / total) * 100) : 0
+        const savedAssets = items.reduce((sum, item) => sum + asArray(item.assets).length, 0)
+        const savedFileCount = items.reduce((sum, item) => (
+          sum + (Number.isInteger(item.savedFileCount) ? item.savedFileCount : 0)
+        ), 0)
+        const pendingDownloads = items.reduce((sum, item) => (
+          sum + (Number.isInteger(item.pendingDownloadCount) ? item.pendingDownloadCount : 0)
+        ), 0)
+        const allItemsSaved = total > 0 && items.every((item) => item.state === 'saved')
+        const lines = []
+        if (job) {
+          lines.push(h('div', {
+            key: 'progress',
+            className: 'yiai-wb-progress',
+            role: 'progressbar',
+            'aria-label': tr('workbench.jobTitle'),
+            'aria-valuemin': 0,
+            'aria-valuemax': total,
+            'aria-valuenow': completed,
+          }, h('span', { style: { width: `${percent}%` } })))
+          lines.push(h('div', { key: 'progressText', className: 'yiai-wb-jobProgressText' },
+            tr('workbench.jobProgress', { done: completed, total })))
+          if (items.length > 0) {
+            lines.push(h('ul', { key: 'items', className: 'yiai-wb-jobList' },
+              ...items.map((item, index) => h('li', {
+                key: `${item.index}-${index}`,
+                className: 'yiai-wb-jobItem',
+              },
+              h('span', { className: 'yiai-wb-jobItemNumber' }, `${item.index + 1}.`),
+              h('span', { className: `yiai-wb-state-dot${workbenchStateClass(item.state)}`, 'aria-hidden': true }),
+              h('span', null, workbenchStateLabel(item, tr)),
+              )),
+            ))
+          }
+          if (allItemsSaved && savedFileCount === savedAssets && savedAssets > 0) {
+            lines.push(h('p', { key: 'savedAll', className: 'yiai-wb-success' },
+              tr('workbench.jobSavedAll', { count: savedAssets })))
+          } else if (savedAssets > 0) {
+            lines.push(h('p', { key: 'savedSome', className: 'yiai-wb-success' },
+              tr('workbench.jobHasResults', { count: savedAssets })))
+          }
+          if (savedFileCount > savedAssets) {
+            lines.push(h('p', { key: 'unavailable', className: 'yiai-wb-warning', role: 'alert' },
+              tr('workbench.jobSavedUnavailable')))
+          }
+          if (job.interrupted) {
+            lines.push(h('p', { key: 'interrupted', className: 'yiai-wb-warning', role: 'alert' },
+              tr('workbench.jobInterrupted')))
+          } else if (job.active) {
+            lines.push(h('p', { key: 'running', className: 'yiai-wb-hint' },
+              tr('workbench.jobKeepsRunning')))
+          } else if (!allItemsSaved || savedFileCount !== savedAssets) {
+            lines.push(h('p', { key: 'partial', className: 'yiai-wb-error', role: 'alert' },
+              tr('workbench.jobPartialFailure')))
+          }
+          if (pendingDownloads > 0) {
+            lines.push(h('p', { key: 'pendingDownload', className: 'yiai-wb-warning' },
+              tr('workbench.jobPendingDownload', { count: pendingDownloads })))
+          }
+        } else {
+          lines.push(h('div', { key: 'preparing', className: 'yiai-wb-working', role: 'status' },
+            h('span', { className: 'yiai-wb-spinner', 'aria-hidden': true }),
+            tr('workbench.jobPreparing'),
+          ))
+        }
+        if (jobError) {
+          lines.push(h('p', { key: 'pollError', className: 'yiai-wb-error', role: 'alert' }, jobError))
+          lines.push(h('p', { key: 'queryOnly', className: 'yiai-wb-hint' }, tr('workbench.jobQueryOnly')))
+          lines.push(h('button', {
+            key: 'retry',
+            type: 'button',
+            className: 'yiai-wb-button',
+            onClick: () => setPollNonce((value) => value + 1),
+          }, tr('workbench.jobRefresh')))
+        }
+        return h('section', {
+          className: 'yiai-wb-job',
+          'aria-live': 'polite',
+          'aria-label': tr('workbench.jobTitle'),
+        },
+        h('div', { className: 'yiai-wb-jobHead' },
+          h('div', null,
+            h('h3', { className: 'yiai-wb-jobTitle' }, tr('workbench.jobTitle')),
+            job ? h('div', { className: 'yiai-wb-jobId' }, tr('workbench.jobId', { id: job.jobId })) : null,
+          ),
+          job && job.active && !job.interrupted
+            ? h('span', { className: 'yiai-wb-spinner', 'aria-hidden': true })
+            : null,
+        ),
+        ...lines,
+        )
+      }
+
+      function renderComposer() {
+        const referenceRows = []
+        canvas.references.forEach((assetId, index) => {
+          const node = nodeById.get(assetId)
+          if (!node) return
+          const thumb = broken.has(assetId)
+            ? h('span', { className: 'yiai-wb-ref-thumb is-broken', 'aria-hidden': true }, '!')
+            : h('img', {
+              className: 'yiai-wb-ref-thumb',
+              src: workbenchRequestUrl('asset', sessionId, { id: assetId }),
+              alt: tr('workbench.assetAlt'),
+              draggable: false,
+              onError: () => markBroken(assetId),
+            })
+          referenceRows.push(h('div', { key: assetId, className: 'yiai-wb-ref' },
+            h('span', { className: 'yiai-wb-ref-index', 'aria-hidden': true }, String(index + 1)),
+            thumb,
+            h('div', { className: 'yiai-wb-ref-actions' },
+              h('button', {
+                type: 'button',
+                className: 'yiai-wb-iconbtn',
+                disabled: index === 0,
+                title: tr('workbench.moveUp'),
+                'aria-label': tr('workbench.moveUp'),
+                onClick: () => moveReference(index, -1),
+              }, '↑'),
+              h('button', {
+                type: 'button',
+                className: 'yiai-wb-iconbtn',
+                disabled: index === canvas.references.length - 1,
+                title: tr('workbench.moveDown'),
+                'aria-label': tr('workbench.moveDown'),
+                onClick: () => moveReference(index, 1),
+              }, '↓'),
+              h('button', {
+                type: 'button',
+                className: 'yiai-wb-iconbtn',
+                title: tr('workbench.removeReference'),
+                'aria-label': tr('workbench.removeReference'),
+                onClick: () => removeReference(assetId),
+              }, '×'),
+            ),
+          ))
+        })
+
+        const ratioFields = []
+        if (profile.supportsAspect) {
+          ratioFields.push(selectField('aspect', tr('workbench.ratio'), asArray(profile.aspects), form.aspect))
+        }
+        if (profile.supportsResolution) {
+          ratioFields.push(selectField('resolution', tr('workbench.resolution'), asArray(profile.resolutions), form.resolution))
+        }
+        const advancedFields = []
+        if (profile.supportsQuality) {
+          advancedFields.push(selectField('quality', tr('workbench.quality'), asArray(profile.qualityValues), form.quality))
+        }
+        if (profile.supportsBackground) {
+          advancedFields.push(selectField('background', tr('workbench.background'), asArray(profile.backgroundValues), form.background))
+        }
+        if (profile.supportsOutputFormat) {
+          advancedFields.push(selectField('outputFormat', tr('workbench.outputFormat'), asArray(profile.outputFormatValues), form.outputFormat))
+        }
+        const showModelWarning = Boolean(config && config.modelError && config.hasBase && config.hasApiKey)
+        const pendingCanRetry = Boolean(pending?.payload) && !submitting && (Boolean(submitError) || Boolean(jobError))
+        const submitDisabled = submitting || (pending
+          ? !pendingCanRetry
+          : !configReady
+            || !prompt.trim()
+            || !selectedModel
+            || !countValid
+            || sizeConflict)
+
+        return h(Fragment, null,
+          h('div', { className: 'yiai-wb-panehead' },
+            h('h2', { className: 'yiai-wb-paneTitle' }, tr('workbench.compose')),
+          ),
+          h('div', { className: 'yiai-wb-composerBody' },
+            h('div', { className: 'yiai-wb-mode' },
+              h('strong', null, refCount > 0
+                ? tr('workbench.modeEditText', { count: refCount })
+                : tr('workbench.modeText')),
+            ),
+            configLoading && !config
+              ? h('div', { className: 'yiai-wb-working', role: 'status' },
+                h('span', { className: 'yiai-wb-spinner', 'aria-hidden': true }),
+                tr('workbench.configLoading'),
+                )
+              : null,
+            configError
+              ? h('p', { className: 'yiai-wb-error', role: 'alert' }, configError)
+              : null,
+            config && (!config.hasBase || !config.hasApiKey)
+              ? h('p', { className: 'yiai-wb-error', role: 'alert' }, tr('workbench.missingCredentials'))
+              : null,
+            h('label', { className: 'yiai-wb-field' },
+              h('span', { className: 'yiai-wb-label' }, tr('workbench.model')),
+              h('select', {
+                value: selectedModel,
+                disabled: !config,
+                onChange: handleModelChange,
+              },
+              modelOptions.length > 0
+                ? modelOptions.map((option) => h('option', { key: option.id, value: option.id }, modelOptionLabel(option, tr)))
+                : h('option', { value: '' }, tr('workbench.modelUnavailable')),
+              ),
+            ),
+            showModelWarning
+              ? h('p', { className: 'yiai-wb-warning', role: 'status' },
+                tr('workbench.modelListWarning', { message: config.modelError }))
+              : null,
+            h('label', { className: 'yiai-wb-field' },
+              h('span', { className: 'yiai-wb-label' }, tr('workbench.prompt')),
+              h('textarea', {
+                value: prompt,
+                rows: 5,
+                maxLength: 16000,
+                placeholder: tr('workbench.promptPlaceholder'),
+                onChange: (event) => setPrompt(event.target.value),
+              }),
+            ),
+            h('div', { className: 'yiai-wb-field' },
+              h('div', { className: 'yiai-wb-fieldhead' },
+                h('span', { className: 'yiai-wb-label' }, tr('workbench.references')),
+                h('span', { className: 'yiai-wb-count' }, String(refCount)),
+              ),
+              h('div', { className: 'yiai-wb-refs' },
+                referenceRows.length > 0
+                  ? referenceRows
+                  : h('span', { className: 'yiai-wb-hint' }, tr('workbench.referencesEmpty')),
+              ),
+              h('p', { className: 'yiai-wb-hint' }, tr('workbench.referencesHint')),
+            ),
+            ratioFields.length > 0
+              ? h('div', { className: 'yiai-wb-row' }, ...ratioFields)
+              : null,
+            h('label', { className: 'yiai-wb-field' },
+              h('span', { className: 'yiai-wb-label' }, tr('workbench.size')),
+              h('input', {
+                type: 'text',
+                value: form.size,
+                placeholder: tr('workbench.sizePlaceholder'),
+                onChange: (event) => handleFieldChange('size', event.target.value),
+              }),
+              h('p', { className: 'yiai-wb-hint' }, tr('workbench.defaultOptionHint')),
+            ),
+            advancedFields.length > 0
+              ? h('details', { className: 'yiai-wb-details' },
+                h('summary', null, tr('workbench.moreOptions')),
+                h('div', { className: 'yiai-wb-detailsBody' }, ...advancedFields),
+                )
+              : null,
+            h('label', { className: 'yiai-wb-field' },
+              h('span', { className: 'yiai-wb-label' }, tr('workbench.count')),
+              h('input', {
+                type: 'number',
+                min: 1,
+                max: maxCount,
+                step: 1,
+                value: form.count,
+                onChange: (event) => setForm((current) => ({ ...current, count: event.target.value })),
+              }),
+              h('p', { className: 'yiai-wb-hint' }, tr('workbench.countHint', { max: maxCount })),
+              !countValid
+                ? h('p', { className: 'yiai-wb-error', role: 'alert' },
+                  tr('workbench.maxCountError', { max: maxCount }))
+                : null,
+            ),
+            renderJobCard(),
+            submitError
+              ? h('p', { className: 'yiai-wb-error', role: 'alert' }, submitError)
+              : null,
+            pending && !pending.payload
+              ? h('p', { className: 'yiai-wb-error', role: 'alert' }, tr('workbench.pendingUnavailable'))
+              : null,
+            pendingCanRetry
+              ? h('p', { className: 'yiai-wb-hint' }, tr('workbench.retrySameHint'))
+              : null,
+            h('p', { className: 'yiai-wb-hint' }, tr('workbench.paidNotice')),
+            h('button', {
+              type: 'button',
+              className: 'yiai-wb-button yiai-wb-button-primary yiai-wb-submit',
+              disabled: submitDisabled,
+              'aria-busy': submitting || undefined,
+              onClick: () => { void handleSubmit() },
+            },
+            submitting
+              ? h(Fragment, null,
+                h('span', { className: 'yiai-wb-spinner', 'aria-hidden': true }),
+                tr('workbench.submitting'),
+                )
+              : pending
+                ? pendingCanRetry
+                  ? tr('workbench.retrySame')
+                  : h(Fragment, null,
+                    h('span', { className: 'yiai-wb-spinner', 'aria-hidden': true }),
+                    tr('workbench.submitWaiting'),
+                    )
+              : tr('workbench.submit'),
+            ),
+          ),
+        )
+      }
+
+      const viewport = canvas.viewport
+      const worldStyle = {
+        transform: `translate(${viewport.x}px, ${viewport.y}px) scale(${viewport.scale})`,
+      }
+      const canvasStyle = {
+        backgroundImage: 'radial-gradient(circle, var(--dsw-alias-border-l2) 1px, transparent 1px)',
+        backgroundSize: `${24 * viewport.scale}px ${24 * viewport.scale}px`,
+        backgroundPosition: `${viewport.x}px ${viewport.y}px`,
+      }
+      const zoomLabel = `${Math.round(viewport.scale * 100)}%`
+
+      return h('div', { className: 'yiai-wb', 'data-yiai-workbench': 'true' },
+        h('style', null, CSS),
+        h('header', { className: 'yiai-wb-head' },
+          h('div', { className: 'yiai-wb-heading' },
+            h('h2', { className: 'yiai-wb-title' }, tr('workbench.title')),
+            h('p', { className: 'yiai-wb-subtitle' }, tr('workbench.subtitle')),
+          ),
+          h('button', {
+            type: 'button',
+            className: 'yiai-wb-button',
+            disabled: refreshing,
+            onClick: refreshAll,
+          },
+          refreshing ? h('span', { className: 'yiai-wb-spinner', 'aria-hidden': true }) : null,
+          refreshing ? tr('workbench.refreshing') : tr('workbench.refresh'),
+          ),
+        ),
+        h('div', { className: 'yiai-wb-body' },
+          h('aside', { className: 'yiai-wb-pane yiai-wb-library', 'aria-label': tr('workbench.library') },
+            h('div', { className: 'yiai-wb-panehead' },
+              h('h2', { className: 'yiai-wb-paneTitle' },
+                tr('workbench.library'),
+                h('span', { className: 'yiai-wb-count' }, tr('workbench.libraryCount', { count: libraryTotal })),
+              ),
+            ),
+            h('div', { className: 'yiai-wb-libraryList' },
+              libraryError
+                ? h('p', { className: 'yiai-wb-error', role: 'alert' }, libraryError)
+                : null,
+              libraryLoading && library.length === 0
+                ? h('div', { className: 'yiai-wb-working', role: 'status' },
+                  h('span', { className: 'yiai-wb-spinner', 'aria-hidden': true }),
+                  tr('workbench.loadingLibrary'),
+                  )
+                : null,
+              !libraryLoading && !libraryError && library.length === 0
+                ? h('p', { className: 'yiai-wb-hint yiai-wb-pad' }, tr('workbench.libraryEmpty'))
+                : null,
+              libraryTruncated
+                ? h('p', { className: 'yiai-wb-hint yiai-wb-pad' },
+                  tr('workbench.libraryTruncated', { count: library.length }))
+                : null,
+              ...library.map(renderLibraryItem),
+            ),
+            h('div', { className: 'yiai-wb-upload' },
+              h('input', {
+                ref: fileInputRef,
+                type: 'file',
+                className: 'yiai-wb-file',
+                accept: 'image/png,image/jpeg,image/webp',
+                'aria-label': tr('workbench.uploadReference'),
+                onChange: handleFileChange,
+              }),
+              h('button', {
+                type: 'button',
+                className: 'yiai-wb-button',
+                disabled: uploading,
+                onClick: () => fileInputRef.current?.click(),
+              },
+              uploading ? h('span', { className: 'yiai-wb-spinner', 'aria-hidden': true }) : null,
+              uploading ? tr('workbench.uploading') : tr('workbench.uploadReference'),
+              ),
+              h('p', { className: 'yiai-wb-hint' }, tr('workbench.uploadHint')),
+              uploadError
+                ? h('p', { className: 'yiai-wb-error', role: 'alert' }, uploadError)
+                : null,
+            ),
+          ),
+          h('section', {
+            ref: canvasRef,
+            className: `yiai-wb-canvas${panning ? ' is-panning' : ''}`,
+            style: canvasStyle,
+            'aria-label': tr('workbench.canvas'),
+            onPointerDown: handleCanvasPointerDown,
+            onPointerMove: handlePointerMove,
+            onPointerUp: endPointerDrag,
+            onPointerCancel: endPointerDrag,
+          },
+          h('div', { className: 'yiai-wb-world', style: worldStyle },
+            ...canvas.nodes.map(renderCanvasNode),
+          ),
+          canvas.nodes.length === 0
+            ? h('div', { className: 'yiai-wb-canvas-empty' },
+              h('strong', null, tr('workbench.canvasEmptyTitle')),
+              h('span', null, tr('workbench.canvasEmptyBody')),
+              )
+            : null,
+          h('div', { className: 'yiai-wb-canvas-top', onPointerDown: stopCanvasPointer },
+            selected.length > 0
+              ? h('div', {
+                className: 'yiai-wb-toolbar',
+                role: 'toolbar',
+                'aria-label': tr('workbench.canvasTools'),
+              },
+              h('span', null, tr('workbench.selectedCount', { count: selected.length })),
+              h('button', {
+                type: 'button',
+                className: 'yiai-wb-button',
+                onClick: addSelectedAsReferences,
+              }, tr('workbench.addSelectedAsReference')),
+              h('button', {
+                type: 'button',
+                className: 'yiai-wb-button',
+                onClick: removeSelectedNodes,
+              }, tr('workbench.removeSelected')),
+              )
+              : h('div', { className: 'yiai-wb-toolbar yiai-wb-toolbar-hint' }, tr('workbench.canvasHint')),
+            actionError
+              ? h('div', { className: 'yiai-wb-toolbar yiai-wb-toolbar-error', role: 'alert' }, actionError)
+              : null,
+          ),
+          h('div', { className: 'yiai-wb-zoombar', onPointerDown: stopCanvasPointer },
+            h('button', {
+              type: 'button',
+              className: 'yiai-wb-iconbtn',
+              disabled: viewport.scale <= WORKBENCH_MIN_SCALE + 0.001,
+              title: tr('workbench.zoomOut'),
+              'aria-label': tr('workbench.zoomOut'),
+              onClick: () => zoomWorkbenchAtCenter(0.8),
+            }, '−'),
+            h('span', { className: 'yiai-wb-zoomvalue', 'aria-hidden': true }, zoomLabel),
+            h('button', {
+              type: 'button',
+              className: 'yiai-wb-iconbtn',
+              disabled: viewport.scale >= WORKBENCH_MAX_SCALE - 0.001,
+              title: tr('workbench.zoomIn'),
+              'aria-label': tr('workbench.zoomIn'),
+              onClick: () => zoomWorkbenchAtCenter(1.25),
+            }, '＋'),
+            h('button', {
+              type: 'button',
+              className: 'yiai-wb-button',
+              onClick: resetWorkbenchView,
+            }, tr('workbench.zoomReset')),
+            h('button', {
+              type: 'button',
+              className: 'yiai-wb-button',
+              onClick: fitWorkbenchView,
+            }, tr('workbench.fitView')),
+          ),
+          ),
+          h('aside', { className: 'yiai-wb-pane yiai-wb-composer', 'aria-label': tr('workbench.compose') },
+            renderComposer(),
+          ),
+        ),
+      )
+    }
+
     return {
       inject: ['slots', 'locale'],
       apply(ctx) {
@@ -2140,6 +4645,13 @@ window.__ModuleLoader__.load({
           locale: NS,
           inject: () => ({ store: videoStore }),
         }, VideoSettingsDialog))
+        ctx.slots.inject('conversation.view', () => ctx.slots.register({
+          name: 'conversation.view',
+          id: 'yiai-tools-workbench',
+          order: 25,
+          label: () => ctx.locale.bind(NS)('workbench.tab'),
+          locale: NS,
+        }, WorkbenchView))
       },
     }
   },
