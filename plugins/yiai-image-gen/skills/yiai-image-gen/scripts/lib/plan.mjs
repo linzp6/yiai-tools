@@ -8,7 +8,7 @@ import {
 } from './constants.mjs'
 import { validateModelId } from './config.mjs'
 import { readLocalImage } from './images.mjs'
-import { resolveProfile } from './profiles.mjs'
+import { profileSupportsMask, resolveProfile } from './profiles.mjs'
 import { apiUrl, validateDownloadUrl } from './url.mjs'
 import { resolveFields } from './fields.mjs'
 import { readImageDimensions, readMaskImage } from './mask.mjs'
@@ -94,9 +94,9 @@ export async function createPlan(input, { defaultModel, cwd = process.cwd() } = 
     if (!edit || references.length === 0) {
       throw new CliError('--mask 只能与 --edit 和至少一张 --image 一起使用。', { code: 'invalid_mask' })
     }
-    if (profile.definition.supports_mask !== true) {
+    if (!profileSupportsMask(profile, model)) {
       throw new CliError(
-        `档位 ${profile.id} 不支持局部遮罩。请使用明确支持 mask 的 GPT Image 或 Grok Imagine 模型。`,
+        `模型 ${model} 不支持局部遮罩。请使用 GPT Image 2.5/2，或等待该模型的 markup 编辑支持。`,
         { code: 'mask_unsupported_profile' },
       )
     }

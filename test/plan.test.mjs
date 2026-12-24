@@ -337,15 +337,10 @@ test('masked edits send the RGBA mask for the first reference with an explicit s
     assert.match(preview, /mask=<region\.png, image\/png/)
     assert.equal(preview.includes(mask.toString('base64')), false)
 
-    const grok = await createPlan({
-      model: 'grok-imagine-image',
-      prompt: 'change the marked area',
-      edit: true,
-      images: [sourcePath],
-      mask: maskPath,
-    }, { ...DEFAULTS, cwd: root })
-    assert.equal(grok.profileId, 'grok')
-    assert.equal(grok.mask.width, 4)
+    await assert.rejects(
+      createPlan({ model: 'grok-imagine-image', prompt: 'change the marked area', edit: true, images: [sourcePath], mask: maskPath }, { ...DEFAULTS, cwd: root }),
+      (error) => error.code === 'mask_unsupported_profile',
+    )
   } finally {
     await removeTempDir(root)
   }

@@ -254,8 +254,8 @@ window.__ModuleLoader__.load({
       'workbench.maskEmpty': '当前没有可修改的标记区域。请继续用画笔涂抹，或点「清除标记」后按普通改图提交。',
       'workbench.maskAttached': '已附加局部遮罩：仅修改第 1 张参考图中的标记区域。',
       'workbench.maskPending': '待确认的请求已保存原遮罩快照；重新提交只复用该请求，不会改用当前涂抹。',
-      'workbench.maskModelUnsupported': '当前模型不支持局部遮罩。请选择 GPT Image 或 Grok Imagine 模型。',
-      'workbench.maskModelHint': '选择 GPT Image 或 Grok Imagine 后，可以在第一张参考图上涂抹局部修改区域。',
+      'workbench.maskModelUnsupported': '当前模型暂不支持此局部遮罩路径。GPT Image 2.6 请使用标注编辑。',
+      'workbench.maskModelHint': '当前模型暂不支持此局部遮罩路径；GPT Image 2.6 请使用标注编辑。',
       'workbench.maskNeedReference': '先添加一张参考图，再标注要修改的区域。',
       'workbench.maskPreparing': '正在保存遮罩…',
       'workbench.maskUploadFailed': '保存遮罩失败：{message}',
@@ -506,8 +506,8 @@ window.__ModuleLoader__.load({
       'workbench.maskEmpty': 'There is no marked edit area right now. Paint an area, or clear the marks to submit an ordinary image edit.',
       'workbench.maskAttached': 'A local mask is attached: only the marked area on reference 1 will change.',
       'workbench.maskPending': 'The unconfirmed request keeps its saved mask snapshot. Resending reuses that exact request and never uses the current painting.',
-      'workbench.maskModelUnsupported': 'The selected model does not support local masks. Choose a GPT Image or Grok Imagine model.',
-      'workbench.maskModelHint': 'Choose GPT Image or Grok Imagine to paint a local edit area on the first reference.',
+      'workbench.maskModelUnsupported': 'This model does not support the current mask path. Use markup editing with GPT Image 2.6.',
+      'workbench.maskModelHint': 'This model does not support the current mask path; use markup editing with GPT Image 2.6.',
       'workbench.maskNeedReference': 'Add a reference before marking an area to edit.',
       'workbench.maskPreparing': 'Saving mask…',
       'workbench.maskUploadFailed': 'Could not save the mask: {message}',
@@ -3845,6 +3845,8 @@ window.__ModuleLoader__.load({
       const profile = config ? profileFor(config, profileIdForModel(config, selectedModel)) : FALLBACK_PROFILE
       const refCount = canvas.references.length
       const maskSupported = Boolean(profile.supportsMask)
+        && !/^gpt-image-2\.6(?:-|$)/i.test(selectedModel)
+        && !/^gpt-image-2\.6(?:-|$)/i.test(selectedModel)
       const maskMatchesFirst = Boolean(maskDraft && canvas.references[0] === maskDraft.referenceId)
       // Any stroke or redo history, even one that currently leaves no pixels,
       // expresses a local-edit intent. Never silently turn that draft into a

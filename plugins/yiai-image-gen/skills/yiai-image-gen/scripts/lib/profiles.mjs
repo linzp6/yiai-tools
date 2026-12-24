@@ -149,6 +149,15 @@ export function resolveProfile(model, override = 'auto') {
   }
 }
 
+export function profileSupportsMask(profile, model) {
+  if (profile?.definition?.supports_mask !== true) return false
+  if (/^gpt-image-2\.6(?:-|$)/i.test(String(model || ''))) return false
+  const prefixes = profile.definition.mask_model_prefixes
+  if (!Array.isArray(prefixes) || prefixes.length === 0) return true
+  const lowerModel = String(model || '').toLowerCase()
+  return prefixes.some((prefix) => lowerModel.startsWith(String(prefix).toLowerCase()))
+}
+
 export function availableProfileIds() {
   return Object.keys(allProfiles().profiles)
 }
