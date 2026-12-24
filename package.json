@@ -1,6 +1,6 @@
 {
   "name": "yiai-tools",
-  "version": "0.6.5",
+  "version": "0.6.6",
   "description": "通过自托管的 YiAI 网关，在 Agent 客户端中生成和修改图片、局部遮罩重绘、GIF 动图和视频；DSH 聊天输入框内提供生图和视频配置按钮。",
   "icon": "plugins/yiai-image-gen/assets/plugin-icon.png",
   "type": "module",

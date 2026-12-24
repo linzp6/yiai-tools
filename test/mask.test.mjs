@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import {
+  invertMaskAlpha,
   inspectMask,
   readImageDimensions,
   readMaskImage,
@@ -42,6 +43,27 @@ test('mask validation reads RGBA pixels and requires painted and transparent reg
   notRgba.writeUInt32BE(crc32(notRgba.subarray(12, 29)), 29)
   assert.throws(() => inspectMask(notRgba), /RGBA/)
   assert.throws(() => inspectMask(Buffer.from('not png')), (error) => error.code === 'invalid_mask_image')
+})
+
+test('workbench paint marks become transparent editable pixels for the images-edits mask', () => {
+  // The canvas starts transparent and draws opaque white marks.
+  const canvasPng = makeMaskPng(6, 4, [[1, 1], [5, 3]])
+  assert.deepEqual(inspectMask(canvasPng), { width: 6, height: 4, painted: 2, transparent: 22 })
+
+  const apiMask = invertMaskAlpha(canvasPng)
+  assert.deepEqual(inspectMask(apiMask), { width: 6, height: 4, painted: 22, transparent: 2 })
+
+  // Only painted pixels are editable; all other pixels remain protected.
+  const roundTrip = invertMaskAlpha(apiMask)
+  assert.deepEqual(inspectMask(roundTrip), { width: 6, height: 4, painted: 2, transparent: 22 })
+
+  // Antialiased brush edges have partial canvas alpha. They are still painted
+  // marks and must be fully editable rather than partially protected.
+  const softPixels = Buffer.alloc(6 * 4 * 4)
+  softPixels.set([255, 255, 255, 255], (1 * 6 + 1) * 4)
+  softPixels.set([255, 255, 255, 96], (2 * 6 + 1) * 4)
+  const softApiMask = invertMaskAlpha(encodePngRgba(6, 4, softPixels))
+  assert.deepEqual(inspectMask(softApiMask), { width: 6, height: 4, painted: 22, transparent: 2 })
 })
 
 test('image dimension probing supports PNG, JPEG and extended or lossless WebP headers', () => {

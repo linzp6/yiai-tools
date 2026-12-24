@@ -27,6 +27,7 @@ import {
   JobStore,
   jobFilePath,
 } from '../plugins/yiai-image-gen/skills/yiai-image-gen/scripts/lib/jobs.mjs'
+import { invertMaskAlpha } from '../plugins/yiai-image-gen/skills/yiai-image-gen/scripts/lib/mask.mjs'
 
 const SESSION_A = 'session-workbench-a'
 const SESSION_B = 'session-workbench-b'
@@ -879,15 +880,16 @@ test('local masks are validated RGBA PNGs, content-addressed, private and never 
     },
   })
   const rgba = encodePngRgba(4, 3, Buffer.alloc(4 * 3 * 4, 255))
-  const mask = makeMaskPng(4, 3, [[1, 1], [2, 1]])
-  const uploaded = await uploadMask(mask, SESSION_A)
+  const paintedMask = makeMaskPng(4, 3, [[1, 1], [2, 1]])
+  const canonicalMask = invertMaskAlpha(paintedMask)
+  const uploaded = await uploadMask(paintedMask, SESSION_A)
   assert.equal(uploaded.response.status, 201)
-  assert.match(uploaded.json.mask.assetId, /^[a-f0-9]{64}$/)
+  assert.equal(uploaded.json.mask.assetId, crypto.createHash('sha256').update(canonicalMask).digest('hex'))
   assert.equal(uploaded.json.mask.width, 4)
   assert.equal(uploaded.json.mask.height, 3)
-  assert.equal(uploaded.json.mask.bytes, mask.length)
+  assert.equal(uploaded.json.mask.bytes, canonicalMask.length)
 
-  const duplicate = await uploadMask(mask, SESSION_A)
+  const duplicate = await uploadMask(paintedMask, SESSION_A)
   assert.equal(duplicate.response.status, 201)
   assert.equal(duplicate.json.mask.assetId, uploaded.json.mask.assetId)
   const library = await getJson('library')
@@ -901,7 +903,7 @@ test('local masks are validated RGBA PNGs, content-addressed, private and never 
   const gray = await uploadMask(PNG_BYTES, SESSION_A)
   assert.equal(gray.response.status, 400)
   assert.equal(gray.json.code, 'invalid_mask_image')
-  const wrongType = await uploadMask(mask, SESSION_A, 'image/jpeg')
+  const wrongType = await uploadMask(paintedMask, SESSION_A, 'image/jpeg')
   assert.equal(wrongType.response.status, 415)
   assert.equal(wrongType.json.code, 'invalid_mask_type')
   const text = await uploadMask(Buffer.from('not png'), SESSION_A)
@@ -961,9 +963,12 @@ test('the real CLI applies a persisted local mask to the first reference and nev
     },
   })
   const source = encodePngRgba(4, 3, Buffer.alloc(4 * 3 * 4, 255))
-  const maskBytes = makeMaskPng(4, 3, [[1, 1], [2, 1]])
+  const paintedMaskBytes = makeMaskPng(4, 3, [[1, 1], [2, 1]])
+  // The canvas paints white marks; the workbench uploads, persists and sends
+  // the inverse-alpha mask where only those marks are transparent/editable.
+  const maskBytes = invertMaskAlpha(paintedMaskBytes)
   const sourceAsset = await upload(source, SESSION_A)
-  const uploadedMask = await uploadMask(maskBytes, SESSION_A)
+  const uploadedMask = await uploadMask(paintedMaskBytes, SESSION_A)
   const sourceId = sourceAsset.json.asset.id
   const payload = {
     submissionId: newSubmissionId(),
@@ -994,7 +999,8 @@ test('the real CLI applies a persisted local mask to the first reference and nev
   assert.match(request.body.toString('latin1'), /name="image"; filename="[^"]+"/)
   assert.ok(request.body.includes(Buffer.from('name="mask"; filename="')))
   assert.ok(request.body.includes(Buffer.from('Content-Type: image/png')))
-  assert.ok(request.body.indexOf(maskBytes) >= 0, 'upstream must receive the exact RGBA mask bytes')
+  assert.ok(request.body.indexOf(maskBytes) >= 0, 'upstream must receive the canonical RGBA mask bytes')
+  assert.equal(request.body.indexOf(paintedMaskBytes) >= 0, false, 'raw browser paint alpha must never reach upstream')
   assert.ok(request.body.indexOf(source) >= 0, 'upstream must receive the original reference bytes')
 
   const replay = await postJson('jobs', payload)

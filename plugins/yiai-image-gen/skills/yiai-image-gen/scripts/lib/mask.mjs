@@ -29,6 +29,35 @@ function pngCrc32(data, start, end) {
   return (value ^ 0xffffffff) >>> 0
 }
 
+function pngChunk(type, data) {
+  const typeBytes = Buffer.from(type, 'ascii')
+  const chunk = Buffer.alloc(12 + data.length)
+  chunk.writeUInt32BE(data.length, 0)
+  typeBytes.copy(chunk, 4)
+  data.copy(chunk, 8)
+  chunk.writeUInt32BE(pngCrc32(chunk, 4, 8 + data.length), 8 + data.length)
+  return chunk
+}
+
+function encodeRgbaPng(width, height, pixels) {
+  const header = Buffer.alloc(13)
+  header.writeUInt32BE(width, 0)
+  header.writeUInt32BE(height, 4)
+  header[8] = 8
+  header[9] = 6
+  const rowBytes = width * 4
+  const scanlines = Buffer.alloc(height * (rowBytes + 1))
+  for (let y = 0; y < height; y += 1) {
+    pixels.copy(scanlines, y * (rowBytes + 1) + 1, y * rowBytes, (y + 1) * rowBytes)
+  }
+  return Buffer.concat([
+    PNG_SIGNATURE,
+    pngChunk('IHDR', header),
+    pngChunk('IDAT', zlib.deflateSync(scanlines)),
+    pngChunk('IEND', Buffer.alloc(0)),
+  ])
+}
+
 function invalidImage(message) {
   return new CliError(message, { code: 'unreadable_image_dimensions' })
 }
@@ -114,13 +143,7 @@ function paeth(left, up, upLeft) {
   return upDistance <= diagonalDistance ? up : upLeft
 }
 
-/**
- * Validate the RGBA PNG that the workbench brush creates. Alpha=0 is the
- * editable region; any non-zero alpha protects the original pixels. Fully
- * transparent or fully opaque masks are rejected because neither marks a
- * local region.
- */
-export function inspectMask(data) {
+function decodeRgbaMask(data) {
   if (!Buffer.isBuffer(data) || data.length < 33 || data.length > MAX_LOCAL_IMAGE_BYTES
     || !data.subarray(0, PNG_SIGNATURE.length).equals(PNG_SIGNATURE)) {
     throw new CliError('遮罩必须是不超过 20MB 的 PNG 图片。', { code: 'invalid_mask_image' })
@@ -187,10 +210,9 @@ export function inspectMask(data) {
   if (raw.length !== expected) {
     throw new CliError('遮罩 PNG 的像素数据长度无效。', { code: 'invalid_mask_image' })
   }
+  const pixels = Buffer.allocUnsafe(height * rowBytes)
   let previous = Buffer.alloc(rowBytes)
   let current = Buffer.alloc(rowBytes)
-  let painted = 0
-  let transparent = 0
   for (let y = 0; y < height; y += 1) {
     const start = y * (rowBytes + 1)
     const filter = raw[start]
@@ -206,18 +228,49 @@ export function inspectMask(data) {
       else if (filter === 4) current[x] = (value + paeth(left, up, upLeft)) & 0xff
       else throw new CliError('遮罩 PNG 使用了未知的行过滤方式。', { code: 'invalid_mask_image' })
     }
-    for (let x = 3; x < rowBytes; x += 4) {
-      if (current[x] === 0) transparent += 1
-      else painted += 1
-    }
+    current.copy(pixels, y * rowBytes)
     const swap = previous
     previous = current
     current = swap
+  }
+  return { width, height, pixels }
+}
+
+/**
+ * Validate a canonical images-edits mask: alpha=0 is the editable region and
+ * any non-zero alpha protects the original pixels. Fully transparent or fully
+ * opaque masks are rejected because neither marks a local region.
+ */
+export function inspectMask(data) {
+  const { width, height, pixels } = decodeRgbaMask(data)
+  let painted = 0
+  let transparent = 0
+  for (let index = 3; index < pixels.length; index += 4) {
+    if (pixels[index] === 0) transparent += 1
+    else painted += 1
   }
   if (painted === 0 || transparent === 0) {
     throw new CliError('遮罩必须同时包含已标记和未标记的区域。', { code: 'invalid_mask_empty' })
   }
   return { width, height, painted, transparent }
+}
+
+/**
+ * The workbench canvas paints white marks on transparency for display. The
+ * images-edits API uses the opposite alpha convention, so turn every painted
+ * pixel (including antialiased edges with partial alpha) into a transparent
+ * editable pixel, and every untouched pixel into opaque protection.
+ */
+export function invertMaskAlpha(data) {
+  const { width, height, pixels } = decodeRgbaMask(data)
+  for (let index = 0; index < pixels.length; index += 4) {
+    const painted = pixels[index + 3] !== 0
+    pixels[index] = 255
+    pixels[index + 1] = 255
+    pixels[index + 2] = 255
+    pixels[index + 3] = painted ? 0 : 255
+  }
+  return encodeRgbaPng(width, height, pixels)
 }
 
 export async function readMaskImage(filePath, { cwd = process.cwd(), expectedWidth, expectedHeight } = {}) {

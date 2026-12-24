@@ -61,7 +61,7 @@ export function encodePngRgba(width, height, pixels) {
   ])
 }
 
-/** White where painted (protected); transparent elsewhere (editable). */
+/** Canonical upstream mask: white opaque pixels are protected; transparent pixels are editable. */
 export function makeMaskPng(width, height, painted = []) {
   const pixels = Buffer.alloc(width * height * 4)
   for (const [x, y] of painted) {

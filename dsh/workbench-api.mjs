@@ -15,6 +15,7 @@ import {
 } from '../plugins/yiai-image-gen/skills/yiai-image-gen/scripts/lib/config.mjs'
 import { detectImageType } from '../plugins/yiai-image-gen/skills/yiai-image-gen/scripts/lib/images.mjs'
 import {
+  invertMaskAlpha,
   inspectMask,
   readImageDimensions,
 } from '../plugins/yiai-image-gen/skills/yiai-image-gen/scripts/lib/mask.mjs'
@@ -564,7 +565,9 @@ export function createWorkbenchHandler({
   }
 
   function maskDirectory(ws) {
-    return path.join(configDirectory(ws.options), 'workbench', 'masks', ws.key)
+    // v2 stores masks in the images-edits convention. Never reuse masks saved
+    // by older workbench versions, which sent their alpha channel inverted.
+    return path.join(configDirectory(ws.options), 'workbench', 'masks-v2', ws.key)
   }
 
   async function resolveMaskAsset(ws, id) {
@@ -603,17 +606,21 @@ export function createWorkbenchHandler({
     } catch (error) {
       throw new WorkbenchError(error.message, 400, error.code || 'invalid_mask_image')
     }
+    // The browser canvas uses opaque white for painted marks while the edits
+    // API uses transparent pixels for the editable region. Persist only the
+    // canonical API orientation so retries and task replays reuse it safely.
+    const canonicalMask = invertMaskAlpha(body)
     const directory = maskDirectory(ws)
     await fs.mkdir(directory, { recursive: true, mode: 0o700 })
     const root = await fs.realpath(directory)
     if (root !== directory && !isWithin(path.dirname(root), root)) {
       throw new WorkbenchError('无法使用遮罩存储目录。', 500, 'mask_storage_failed')
     }
-    const id = sha256(body)
+    const id = sha256(canonicalMask)
     const destination = path.join(root, `${id}.png`)
     const temporary = path.join(root, `.${crypto.randomBytes(8).toString('hex')}.tmp`)
     try {
-      await fs.writeFile(temporary, body, { flag: 'wx', mode: 0o600 })
+      await fs.writeFile(temporary, canonicalMask, { flag: 'wx', mode: 0o600 })
       try {
         await fs.link(temporary, destination)
       } catch (error) {
@@ -626,7 +633,7 @@ export function createWorkbenchHandler({
     }
     const stored = await resolveMaskAsset(ws, id)
     if (!stored) throw new WorkbenchError('无法读取刚保存的局部遮罩。', 500, 'mask_storage_failed')
-    return { assetId: id, width: info.width, height: info.height, bytes: body.length }
+    return { assetId: id, width: info.width, height: info.height, bytes: canonicalMask.length }
   }
 
   async function buildArgv(ws, input) {
