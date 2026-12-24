@@ -129,6 +129,10 @@ window.__ModuleLoader__.load({
       'workbench.libraryTruncated': '仅显示最近 {count} 张',
       'workbench.libraryEmpty': '还没有可读取的生成图片。可以在右侧生成，结果会保存到当前工作区的 yiai-image-gen 目录。',
       'workbench.libraryLoadFailed': '读取图库失败：{message}',
+      'workbench.libraryDragHint': '左右拖动浏览更多图片',
+      'workbench.resizeLibrary': '调整最近生成区域的宽度',
+      'workbench.download': '下载',
+      'workbench.downloadImage': '下载图片',
       'workbench.addToCanvas': '加入画布',
       'workbench.addAsReference': '作参考',
       'workbench.alreadyOnCanvas': '已在画布',
@@ -376,6 +380,10 @@ window.__ModuleLoader__.load({
       'workbench.libraryTruncated': 'Showing the newest {count} images',
       'workbench.libraryEmpty': 'No readable generated images yet. Images generated here are saved to yiai-image-gen in this workspace.',
       'workbench.libraryLoadFailed': 'Failed to load the library: {message}',
+      'workbench.libraryDragHint': 'Drag left or right to browse more images',
+      'workbench.resizeLibrary': 'Resize the recent generations area',
+      'workbench.download': 'Download',
+      'workbench.downloadImage': 'Download image',
       'workbench.addToCanvas': 'Add to canvas',
       'workbench.addAsReference': 'Use as reference',
       'workbench.alreadyOnCanvas': 'On canvas',
@@ -880,9 +888,10 @@ window.__ModuleLoader__.load({
   white-space: nowrap;
 }
 .yiai-wb-body {
+  --yiai-wb-library-width: 320px;
   display: grid;
   flex: 1;
-  grid-template-columns: minmax(178px, 224px) minmax(0, 1fr) minmax(272px, 322px);
+  grid-template-columns: minmax(176px, min(var(--yiai-wb-library-width), 42%)) minmax(0, 1fr) minmax(272px, 322px);
   min-width: 0;
   min-height: 0;
 }
@@ -894,7 +903,36 @@ window.__ModuleLoader__.load({
   background: var(--dsw-alias-bg-layer-1);
 }
 .yiai-wb-library {
+  position: relative;
   border-right: 1px solid var(--dsw-alias-border-l1);
+}
+.yiai-wb-library-resizer {
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  right: -5px;
+  bottom: 0;
+  width: 10px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.yiai-wb-library-resizer::after {
+  position: absolute;
+  top: 50%;
+  left: 4px;
+  width: 2px;
+  height: 32px;
+  border-radius: 999px;
+  background: var(--dsw-alias-border-l3);
+  content: '';
+  opacity: 0.6;
+  transform: translateY(-50%);
+}
+.yiai-wb-library-resizer:hover::after,
+.yiai-wb-library-resizer:focus-visible::after,
+.yiai-wb-library-resizer.is-active::after {
+  background: var(--dsw-alias-brand-primary);
+  opacity: 1;
 }
 .yiai-wb-composer {
   overflow-y: auto;
@@ -921,13 +959,26 @@ window.__ModuleLoader__.load({
   font-weight: 400;
 }
 .yiai-wb-libraryList {
-  display: flex;
   flex: 1;
-  flex-direction: column;
-  gap: 10px;
   min-height: 0;
   padding: 0 10px 12px;
-  overflow-y: auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+}
+.yiai-wb-libraryList.is-dragging {
+  cursor: grabbing;
+}
+.yiai-wb-libraryRows {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(2, max-content);
+  grid-auto-columns: 144px;
+  align-content: start;
+  gap: 8px;
 }
 .yiai-wb-pad {
   padding: 0 2px;
@@ -942,6 +993,7 @@ window.__ModuleLoader__.load({
   background: var(--dsw-alias-bg-layer-2);
 }
 .yiai-wb-lib-thumb {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -956,6 +1008,30 @@ window.__ModuleLoader__.load({
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+.yiai-wb-lib-download {
+  position: absolute;
+  z-index: 1;
+  top: 5px;
+  right: 5px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 1px 7px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 999px;
+  background: var(--dsw-alias-bg-overlay);
+  color: var(--dsw-alias-label-primary);
+  font-size: 11px;
+  line-height: 16px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+@media (hover: hover) {
+  .yiai-wb-lib-download:hover {
+    border-color: var(--dsw-alias-brand-primary);
+    color: var(--dsw-alias-brand-primary);
+  }
 }
 .yiai-wb-broken-label {
   padding: 4px;
@@ -1151,6 +1227,7 @@ window.__ModuleLoader__.load({
 .yiai-wb-node-caption {
   display: flex;
   align-items: center;
+  gap: 6px;
   min-height: 28px;
   padding: 5px 8px;
   overflow: hidden;
@@ -1160,9 +1237,23 @@ window.__ModuleLoader__.load({
   line-height: 16px;
 }
 .yiai-wb-node-caption-text {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.yiai-wb-node-download {
+  flex: none;
+  padding: 0 4px;
+  border-radius: var(--dsw-radius-sm);
+  color: var(--dsw-alias-link);
+  text-decoration: none;
+}
+@media (hover: hover) {
+  .yiai-wb-node-download:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
 }
 .yiai-wb-canvas-top {
   position: absolute;
@@ -1630,7 +1721,7 @@ window.__ModuleLoader__.load({
 }
 @media (max-width: 1100px) {
   .yiai-wb-body {
-    grid-template-columns: minmax(165px, 192px) minmax(0, 1fr) minmax(252px, 288px);
+    grid-template-columns: minmax(176px, min(var(--yiai-wb-library-width), 34%)) minmax(0, 1fr) minmax(252px, 288px);
   }
 }
 @media (max-width: 860px) {
@@ -1647,14 +1738,12 @@ window.__ModuleLoader__.load({
   }
   .yiai-wb-library {
     flex: none;
-    max-height: 280px;
+    max-height: 560px;
     border-right: 0;
     border-bottom: 1px solid var(--dsw-alias-border-l1);
   }
-  .yiai-wb-libraryList {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
-    align-content: start;
+  .yiai-wb-library-resizer {
+    display: none;
   }
   .yiai-wb-upload {
     padding-top: 8px;
@@ -3261,6 +3350,10 @@ window.__ModuleLoader__.load({
     }
 
     const WORKBENCH_STORAGE_PREFIX = 'yiai-tools.workbench.v1:'
+    const WORKBENCH_LIBRARY_WIDTH_KEY = 'yiai-tools.workbench.libraryWidth.v1'
+    const WORKBENCH_LIBRARY_DEFAULT_WIDTH = 320
+    const WORKBENCH_LIBRARY_MIN_WIDTH = 176
+    const WORKBENCH_LIBRARY_MAX_WIDTH = 520
     const WORKBENCH_NODE_WIDTH = 230
     const WORKBENCH_MIN_SCALE = 0.25
     const WORKBENCH_MAX_SCALE = 2.5
@@ -3306,6 +3399,13 @@ window.__ModuleLoader__.load({
       maxCount: 4,
       maxReferenceBytes: 20 * 1024 * 1024,
       maxLibraryItems: 240,
+    }
+    const WORKBENCH_DOWNLOAD_EXTENSIONS = {
+      'image/png': 'png',
+      'image/jpeg': 'jpg',
+      'image/webp': 'webp',
+      'image/gif': 'gif',
+      'image/avif': 'avif',
     }
 
     function asPlainObject(value) {
@@ -3359,6 +3459,38 @@ window.__ModuleLoader__.load({
 
     function clampWorkbenchScale(value) {
       return Math.min(WORKBENCH_MAX_SCALE, Math.max(WORKBENCH_MIN_SCALE, value))
+    }
+
+    function clampWorkbenchLibraryWidth(value) {
+      return Math.min(WORKBENCH_LIBRARY_MAX_WIDTH, Math.max(WORKBENCH_LIBRARY_MIN_WIDTH, Math.round(value)))
+    }
+
+    function loadWorkbenchLibraryWidth() {
+      try {
+        const raw = window.localStorage.getItem(WORKBENCH_LIBRARY_WIDTH_KEY)
+        if (!raw) return WORKBENCH_LIBRARY_DEFAULT_WIDTH
+        const value = Number(raw)
+        return Number.isFinite(value) ? clampWorkbenchLibraryWidth(value) : WORKBENCH_LIBRARY_DEFAULT_WIDTH
+      } catch {
+        return WORKBENCH_LIBRARY_DEFAULT_WIDTH
+      }
+    }
+
+    function saveWorkbenchLibraryWidth(value) {
+      try {
+        window.localStorage.setItem(WORKBENCH_LIBRARY_WIDTH_KEY, String(clampWorkbenchLibraryWidth(value)))
+      } catch {
+        // The width preference is optional; dragging still works without storage.
+      }
+    }
+
+    function workbenchDownloadName(assetId, mime) {
+      const extension = WORKBENCH_DOWNLOAD_EXTENSIONS[mime] || 'img'
+      return `yiai-image-${assetId.slice(0, 12)}.${extension}`
+    }
+
+    function workbenchDownloadUrl(sessionId, assetId) {
+      return workbenchRequestUrl('asset', sessionId, { id: assetId, download: '1' })
     }
 
     function drawWorkbenchMaskDot(context, stroke) {
@@ -3649,6 +3781,9 @@ window.__ModuleLoader__.load({
       const [library, setLibrary] = useState([])
       const [libraryTotal, setLibraryTotal] = useState(0)
       const [libraryTruncated, setLibraryTruncated] = useState(false)
+      const [libraryWidth, setLibraryWidth] = useState(loadWorkbenchLibraryWidth)
+      const [libraryDragging, setLibraryDragging] = useState(false)
+      const [resizingLibrary, setResizingLibrary] = useState(false)
       const [limits, setLimits] = useState(WORKBENCH_DEFAULT_LIMITS)
       const [libraryLoading, setLibraryLoading] = useState(true)
       const [libraryError, setLibraryError] = useState(null)
@@ -3686,6 +3821,10 @@ window.__ModuleLoader__.load({
       const [maskSubmitting, setMaskSubmitting] = useState(false)
       const canvasRef = useRef(null)
       const dragRef = useRef(null)
+      const libraryScrollRef = useRef(null)
+      const libraryDragRef = useRef(null)
+      const libraryResizeRef = useRef(null)
+      const libraryWidthRef = useRef(libraryWidth)
       const maskCanvasRef = useRef(null)
       const maskStrokeRef = useRef(null)
       const maskLoadTokenRef = useRef(null)
@@ -3698,6 +3837,7 @@ window.__ModuleLoader__.load({
       const canvasStateRef = useRef(canvas)
       sessionRef.current = sessionId
       canvasStateRef.current = canvas
+      libraryWidthRef.current = libraryWidth
 
       const pending = canvas.pendingJob && canvas.pendingJob.sessionId === sessionId ? canvas.pendingJob : null
       const pendingJobId = pending ? pending.jobId : null
@@ -3766,6 +3906,112 @@ window.__ModuleLoader__.load({
             setLibraryLoading(false)
           }
         }
+      }
+
+      function startLibraryResize(event) {
+        if (event.button !== 0 || libraryResizeRef.current) return
+        event.preventDefault()
+        event.stopPropagation()
+        const capture = event.currentTarget
+        libraryResizeRef.current = {
+          pointerId: event.pointerId,
+          startX: event.clientX,
+          startWidth: libraryWidth,
+          capture,
+        }
+        try {
+          capture.setPointerCapture?.(event.pointerId)
+        } catch {
+          // Pointer capture is optional; dragging still works inside the handle.
+        }
+        setResizingLibrary(true)
+      }
+
+      function moveLibraryResize(event) {
+        const resize = libraryResizeRef.current
+        if (!resize || resize.pointerId !== event.pointerId) return
+        event.preventDefault()
+        setLibraryWidth(clampWorkbenchLibraryWidth(resize.startWidth + event.clientX - resize.startX))
+      }
+
+      function endLibraryResize(event) {
+        const resize = libraryResizeRef.current
+        if (!resize || resize.pointerId !== event.pointerId) return
+        libraryResizeRef.current = null
+        try {
+          if (resize.capture?.hasPointerCapture?.(event.pointerId)) {
+            resize.capture.releasePointerCapture(event.pointerId)
+          }
+        } catch {
+          // Ignore a capture that was already released.
+        }
+        setResizingLibrary(false)
+        saveWorkbenchLibraryWidth(libraryWidthRef.current)
+      }
+
+      function handleLibraryResizeKeyDown(event) {
+        let next
+        const step = event.shiftKey ? 32 : 16
+        if (event.key === 'ArrowLeft') next = libraryWidth - step
+        else if (event.key === 'ArrowRight') next = libraryWidth + step
+        else if (event.key === 'Home') next = WORKBENCH_LIBRARY_MIN_WIDTH
+        else if (event.key === 'End') next = WORKBENCH_LIBRARY_MAX_WIDTH
+        else return
+        event.preventDefault()
+        event.stopPropagation()
+        const value = clampWorkbenchLibraryWidth(next)
+        setLibraryWidth(value)
+        saveWorkbenchLibraryWidth(value)
+      }
+
+      function startLibraryDrag(event) {
+        if (event.button !== 0 || libraryDragRef.current) return
+        const target = event.target
+        if (target && typeof target.closest === 'function'
+          && target.closest('a, button, input, select, textarea')) return
+        const element = libraryScrollRef.current
+        if (!element || element.scrollWidth <= element.clientWidth + 1) return
+        const capture = element
+        libraryDragRef.current = {
+          pointerId: event.pointerId,
+          startX: event.clientX,
+          startScrollLeft: element.scrollLeft,
+          moved: false,
+          capture,
+        }
+        try {
+          capture.setPointerCapture?.(event.pointerId)
+        } catch {
+          // Pointer capture is optional; dragging still works inside the list.
+        }
+      }
+
+      function moveLibraryDrag(event) {
+        const drag = libraryDragRef.current
+        if (!drag || drag.pointerId !== event.pointerId) return
+        const dx = event.clientX - drag.startX
+        if (!drag.moved && Math.abs(dx) <= 3) return
+        if (!drag.moved) {
+          drag.moved = true
+          setLibraryDragging(true)
+        }
+        event.preventDefault()
+        const element = libraryScrollRef.current
+        if (element) element.scrollLeft = drag.startScrollLeft - dx
+      }
+
+      function endLibraryDrag(event) {
+        const drag = libraryDragRef.current
+        if (!drag || drag.pointerId !== event.pointerId) return
+        libraryDragRef.current = null
+        try {
+          if (drag.capture?.hasPointerCapture?.(event.pointerId)) {
+            drag.capture.releasePointerCapture(event.pointerId)
+          }
+        } catch {
+          // Ignore a capture that was already released.
+        }
+        if (drag.moved) setLibraryDragging(false)
       }
 
       async function loadConfigData() {
@@ -4482,6 +4728,11 @@ window.__ModuleLoader__.load({
         setConfigLoading(true)
         setRefreshing(false)
         setLibraryLoading(true)
+        libraryDragRef.current = null
+        libraryResizeRef.current = null
+        setLibraryDragging(false)
+        setResizingLibrary(false)
+        if (libraryScrollRef.current) libraryScrollRef.current.scrollLeft = 0
         setUploading(false)
         setSubmitting(false)
         submitTokenRef.current = null
@@ -4650,7 +4901,19 @@ window.__ModuleLoader__.load({
             onError: () => markBroken(item.id),
           })
         return h('article', { className: 'yiai-wb-lib-item', key: item.id },
-          h('div', { className: 'yiai-wb-lib-thumb' }, thumbnail),
+          h('div', { className: 'yiai-wb-lib-thumb' },
+            thumbnail,
+            broken.has(item.id)
+              ? null
+              : h('a', {
+                className: 'yiai-wb-lib-download',
+                href: workbenchDownloadUrl(sessionId, item.id),
+                download: workbenchDownloadName(item.id, item.mime),
+                draggable: false,
+                title: tr('workbench.downloadImage'),
+                'aria-label': tr('workbench.downloadImage'),
+              }, tr('workbench.download')),
+          ),
           h('div', { className: 'yiai-wb-lib-meta' },
             h('span', { className: 'yiai-wb-badge' }, item.source === 'upload' ? tr('workbench.sourceUpload') : tr('workbench.sourceGenerated')),
           ),
@@ -4702,6 +4965,18 @@ window.__ModuleLoader__.load({
           }),
         h('div', { className: 'yiai-wb-node-caption' },
           h('span', { className: 'yiai-wb-node-caption-text' }, caption),
+          unavailable
+            ? null
+            : h('a', {
+              className: 'yiai-wb-node-download',
+              href: workbenchDownloadUrl(sessionId, node.assetId),
+              download: workbenchDownloadName(node.assetId, node.mime),
+              draggable: false,
+              title: tr('workbench.downloadImage'),
+              'aria-label': tr('workbench.downloadImage'),
+              onPointerDown: stopCanvasPointer,
+              onKeyDown: (event) => event.stopPropagation(),
+            }, tr('workbench.download')),
         ),
         )
       }
@@ -5198,7 +5473,10 @@ window.__ModuleLoader__.load({
           refreshing ? tr('workbench.refreshing') : tr('workbench.refresh'),
           ),
         ),
-        h('div', { className: 'yiai-wb-body' },
+        h('div', {
+          className: 'yiai-wb-body',
+          style: { '--yiai-wb-library-width': `${libraryWidth}px` },
+        },
           h('aside', { className: 'yiai-wb-pane yiai-wb-library', 'aria-label': tr('workbench.library') },
             h('div', { className: 'yiai-wb-panehead' },
               h('h2', { className: 'yiai-wb-paneTitle' },
@@ -5206,7 +5484,16 @@ window.__ModuleLoader__.load({
                 h('span', { className: 'yiai-wb-count' }, tr('workbench.libraryCount', { count: libraryTotal })),
               ),
             ),
-            h('div', { className: 'yiai-wb-libraryList' },
+            h('div', {
+              ref: libraryScrollRef,
+              className: `yiai-wb-libraryList${libraryDragging ? ' is-dragging' : ''}`,
+              title: tr('workbench.libraryDragHint'),
+              onPointerDown: startLibraryDrag,
+              onPointerMove: moveLibraryDrag,
+              onPointerUp: endLibraryDrag,
+              onPointerCancel: endLibraryDrag,
+              onLostPointerCapture: endLibraryDrag,
+            },
               libraryError
                 ? h('p', { className: 'yiai-wb-error', role: 'alert' }, libraryError)
                 : null,
@@ -5223,7 +5510,9 @@ window.__ModuleLoader__.load({
                 ? h('p', { className: 'yiai-wb-hint yiai-wb-pad' },
                   tr('workbench.libraryTruncated', { count: library.length }))
                 : null,
-              ...library.map(renderLibraryItem),
+              library.length > 0
+                ? h('div', { className: 'yiai-wb-libraryRows' }, ...library.map(renderLibraryItem))
+                : null,
             ),
             h('div', { className: 'yiai-wb-upload' },
               h('input', {
@@ -5248,6 +5537,23 @@ window.__ModuleLoader__.load({
                 ? h('p', { className: 'yiai-wb-error', role: 'alert' }, uploadError)
                 : null,
             ),
+            h('div', {
+              className: `yiai-wb-library-resizer${resizingLibrary ? ' is-active' : ''}`,
+              role: 'separator',
+              tabIndex: 0,
+              'aria-label': tr('workbench.resizeLibrary'),
+              'aria-orientation': 'vertical',
+              'aria-valuemin': WORKBENCH_LIBRARY_MIN_WIDTH,
+              'aria-valuemax': WORKBENCH_LIBRARY_MAX_WIDTH,
+              'aria-valuenow': libraryWidth,
+              title: tr('workbench.resizeLibrary'),
+              onPointerDown: startLibraryResize,
+              onPointerMove: moveLibraryResize,
+              onPointerUp: endLibraryResize,
+              onPointerCancel: endLibraryResize,
+              onLostPointerCapture: endLibraryResize,
+              onKeyDown: handleLibraryResizeKeyDown,
+            }),
           ),
           maskOpen && maskDraft
             ? renderMaskEditor()

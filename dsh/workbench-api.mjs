@@ -37,6 +37,13 @@ const PROMPT_LIMIT = 16_000
 const INDEX_CACHE_TTL_MS = 5_000
 const ASSET_MAX_BYTES = Math.max(MAX_LOCAL_IMAGE_BYTES, MAX_DOWNLOAD_BYTES)
 const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif', '.avif'])
+const DOWNLOAD_EXTENSIONS = {
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+  'image/avif': 'avif',
+}
 const REFERENCE_MIMES = new Set(['image/png', 'image/jpeg', 'image/webp'])
 const ACTIVE_STATES = new Set(['queued', 'sending', 'responded'])
 const TERMINAL_STATES = new Set([
@@ -220,6 +227,10 @@ function publicAsset(entry) {
     source: entry.source,
     canReference: entry.canReference,
   }
+}
+
+function assetDownloadName(entry) {
+  return `yiai-image-${entry.id.slice(0, 12)}.${DOWNLOAD_EXTENSIONS[entry.mime] || 'img'}`
 }
 
 async function readAssetEntry(realPath, source) {
@@ -800,14 +811,16 @@ export function createWorkbenchHandler({
     }
   }
 
-  function sendAsset(res, entry) {
-    res.writeHead(200, {
+  function sendAsset(res, entry, { download = false } = {}) {
+    const headers = {
       'Content-Type': entry.mime,
       'Content-Length': entry.bytes,
       'Cache-Control': 'private, max-age=30',
       'X-Content-Type-Options': 'nosniff',
       'Cross-Origin-Resource-Policy': 'same-origin',
-    })
+    }
+    if (download) headers['Content-Disposition'] = `attachment; filename="${assetDownloadName(entry)}"`
+    res.writeHead(200, headers)
     return pipeline(createReadStream(entry.realPath), res).catch(() => {
       res.destroy()
     })
@@ -853,7 +866,7 @@ export function createWorkbenchHandler({
           const id = url.searchParams.get('id') || ''
           const entry = await assetById(ws, id, { refresh: false })
           if (!entry) throw new WorkbenchError('图片不存在或不可读取。', 404, 'asset_not_found')
-          await sendAsset(res, entry)
+          await sendAsset(res, entry, { download: url.searchParams.get('download') === '1' })
           return
         }
         const jobId = url.searchParams.get('jobId') || ''

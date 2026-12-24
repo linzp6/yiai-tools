@@ -260,7 +260,20 @@ test('the workbench library exposes readable generated images without leaking lo
   assert.equal(assetResponse.status, 200)
   assert.equal(assetResponse.headers.get('content-type'), 'image/png')
   assert.equal(assetResponse.headers.get('x-content-type-options'), 'nosniff')
+  assert.equal(assetResponse.headers.get('content-disposition'), null)
   assert.deepEqual(Buffer.from(await assetResponse.arrayBuffer()), PNG_BYTES)
+
+  const downloadResponse = await fetch(new URL(
+    `/yiai-tools/workbench?action=asset&sessionId=${SESSION_A}&id=${png.id}&download=1`,
+    `http://${new URL(response.url).host}`,
+  ))
+  assert.equal(downloadResponse.status, 200)
+  assert.equal(downloadResponse.headers.get('content-type'), 'image/png')
+  assert.equal(
+    downloadResponse.headers.get('content-disposition'),
+    `attachment; filename="yiai-image-${png.id.slice(0, 12)}.png"`,
+  )
+  assert.deepEqual(Buffer.from(await downloadResponse.arrayBuffer()), PNG_BYTES)
 
   for (const badId of [
     '../outside.png',
