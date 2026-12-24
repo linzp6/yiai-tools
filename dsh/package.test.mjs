@@ -100,6 +100,8 @@ test('the DSH client and host share the settings route and slots', async () => {
   assert.match(client, /function WorkbenchView\(/)
   assert.match(client, /name: 'conversation\.view'/)
   assert.match(client, /id: 'yiai-tools-workbench'/)
+  assert.match(client, /'data-conversation-composer-overlay': ''/)
+  assert.match(client, /\[data-conversation-content\]:has\(\[data-yiai-workbench\]\) \[data-composer-seat\] \{\s+display: none;/)
   assert.match(client, /function handleSubmit\(\)/)
   assert.match(client, /WORKBENCH_UNCREATED_CODES/)
   const uncreatedCodes = client.slice(

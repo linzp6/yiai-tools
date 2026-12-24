@@ -803,6 +803,13 @@ window.__ModuleLoader__.load({
     padding: 10px 12px 12px;
   }
 }
+/* The workbench brings its own composer on the right. While this view is
+   mounted, hide the host's separate chat input beneath it and opt into the
+   host's full-bleed view layout. Switching views unmounts both the marker and
+   this rule, restoring the chat input automatically. */
+[data-conversation-content]:has([data-yiai-workbench]) [data-composer-seat] {
+  display: none;
+}
 .yiai-wb {
   position: relative;
   isolation: isolate;
@@ -5170,7 +5177,11 @@ window.__ModuleLoader__.load({
       }
       const zoomLabel = `${Math.round(viewport.scale * 100)}%`
 
-      return h('div', { className: 'yiai-wb', 'data-yiai-workbench': 'true' },
+      return h('div', {
+        className: 'yiai-wb',
+        'data-yiai-workbench': 'true',
+        'data-conversation-composer-overlay': '',
+      },
         h('style', null, CSS),
         h('header', { className: 'yiai-wb-head' },
           h('div', { className: 'yiai-wb-heading' },
