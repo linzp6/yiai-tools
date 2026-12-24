@@ -4,14 +4,13 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import {
-  DEFAULT_OUTPUT_FALLBACK,
+  DEFAULT_OUTPUT_DIR,
   MAX_DOWNLOAD_BYTES,
   MAX_LOCAL_IMAGE_BYTES,
 } from '../plugins/yiai-image-gen/skills/yiai-image-gen/scripts/lib/constants.mjs'
 import { runCli } from '../plugins/yiai-image-gen/skills/yiai-image-gen/scripts/lib/cli.mjs'
 import {
   configDirectory,
-  homeDirectory,
   jobDirectoryCandidates,
 } from '../plugins/yiai-image-gen/skills/yiai-image-gen/scripts/lib/config.mjs'
 import { detectImageType } from '../plugins/yiai-image-gen/skills/yiai-image-gen/scripts/lib/images.mjs'
@@ -260,11 +259,13 @@ function runtimeOptions({ env = process.env, cwd, homeDir } = {}) {
 async function resolveReadRoots(options, key) {
   const candidates = [
     {
-      dir: path.join(homeDirectory(options.homeDir), 'Pictures', 'yiai-image-gen'),
+      dir: path.resolve(options.cwd, DEFAULT_OUTPUT_DIR),
       source: 'generated',
     },
     {
-      dir: path.resolve(options.cwd, DEFAULT_OUTPUT_FALLBACK),
+      // Older versions fell back to this sibling directory when a sandbox
+      // could not write to Pictures. Keep those workspace images readable.
+      dir: path.resolve(options.cwd, 'yiai-images'),
       source: 'generated',
     },
     {
@@ -629,7 +630,10 @@ export function createWorkbenchHandler({
   }
 
   async function buildArgv(ws, input) {
-    const argv = ['--prompt', input.prompt]
+    const argv = [
+      '--prompt', input.prompt,
+      '--output-dir', path.resolve(ws.options.cwd, DEFAULT_OUTPUT_DIR),
+    ]
     if (input.model) argv.push('--model', input.model)
     if (input.aspect) argv.push('--aspect', input.aspect)
     if (input.resolution) argv.push('--resolution', input.resolution)

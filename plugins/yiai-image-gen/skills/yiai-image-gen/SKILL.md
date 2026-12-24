@@ -116,7 +116,7 @@ node "<SKILL_DIR>/scripts/generate.mjs" --prompt "雨夜霓虹城市海报" --si
 node "<SKILL_DIR>/scripts/generate.mjs" --model gpt-image-2 --edit --image "./room.png" --mask "./wall-region.png" --prompt "只把遮罩标记的墙面区域换成浅蓝色，其余保持不变"
 ```
 
-生成和改图默认保存到 `~/Pictures/yiai-image-gen`；用户明确给了 `--output-dir` 时才使用该目录。结果会打印绝对路径，把真实路径报告给用户。不要为了绕过权限问题擅自加 `--output-dir`。
+生成和改图默认保存到当前工作目录（CLI 的 `cwd`）下的 `yiai-image-gen`，记住这个路径是按当前工作区确定的，不是全局的 `~/Pictures/yiai-image-gen`。用户明确给了 `--output-dir` 时才使用该目录。结果会打印绝对路径，把真实路径报告给用户。不要为了绕过权限问题擅自加 `--output-dir`。
 
 ## 批量与多次结果
 
@@ -138,7 +138,7 @@ node "<SKILL_DIR>/scripts/generate.mjs" --model gpt-image-2 --edit --image "./ro
   ```
   这个命令不联网、不花钱。记录中 `sending`/`responded`/`unknown` 表示可能已经受理，按可能已扣费处理；`not-sent` 表示请求没有发出。
 - 客户端在启动 Node 之前就因网络权限、审批或沙箱拒绝命令时，这不属于 YiAI 错误，也不是模型限流；本次任务尚未到达网关。说明实际原因，不要自动修改客户端的权限或安全设置。
-- 在只能写工作区的沙箱中，如果默认输出或任务目录不可写，CLI 会自动改存到当前目录下的 `yiai-images` / `.yiai-image-gen-jobs` 并打印路径。运行后报告实际路径；不要让用户关闭沙箱或使用全权限来绕过，除非用户自己决定并明确要求。
+- 默认输出就是当前工作区的 `yiai-image-gen`。如果该目录不可写，CLI 会报错且不发起生图请求；任务目录使用配置目录的 `jobs`，不可用时才回退到当前工作区的 `.yiai-image-gen-jobs`。运行后报告实际路径；不要让用户关闭沙箱或使用全权限来绕过，除非用户自己决定并明确要求。
 - 报告结果时不要隐瞒部分失败。对没有保存的任务明确说明状态未知或未发出。
 
 ## 付费安全与错误处理

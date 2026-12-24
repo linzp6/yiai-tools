@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { DEFAULT_JOBS_FALLBACK, DEFAULT_MODEL, DEFAULT_OUTPUT_FALLBACK } from './constants.mjs'
+import { DEFAULT_JOBS_FALLBACK, DEFAULT_MODEL, DEFAULT_OUTPUT_DIR } from './constants.mjs'
 import { normalizeGenerationDefaults } from './preferences.mjs'
 import { normalizeBaseUrl } from './url.mjs'
 import {
@@ -174,7 +174,7 @@ export function resolveSettings({ env = process.env, cwd = process.cwd(), homeDi
   }
 }
 
-export async function resolveOutputDirectory({ explicit, cwd = process.cwd(), homeDir } = {}) {
+export async function resolveOutputDirectory({ explicit, cwd = process.cwd() } = {}) {
   if (explicit) {
     const dir = path.resolve(cwd, explicit)
     try {
@@ -187,30 +187,15 @@ export async function resolveOutputDirectory({ explicit, cwd = process.cwd(), ho
     return { dir, fallback: false, explicit: true }
   }
 
-  let home
+  const dir = path.resolve(cwd, DEFAULT_OUTPUT_DIR)
   try {
-    home = homeDirectory(homeDir)
-  } catch {
-    home = null
-  }
-  if (home) {
-    const primary = path.join(home, 'Pictures', 'yiai-image-gen')
-    try {
-      await ensureWritableDir(primary)
-      return { dir: primary, fallback: false, explicit: false }
-    } catch {
-      // Fall through to the workspace directory.
-    }
-  }
-  const fallback = path.resolve(cwd, DEFAULT_OUTPUT_FALLBACK)
-  try {
-    await ensureWritableDir(fallback)
+    await ensureWritableDir(dir)
   } catch (error) {
-    throw new CliError(`默认输出目录不可写：${fallback}（${describeFsError(error)}）`, {
+    throw new CliError(`默认输出目录不可写：${dir}（${describeFsError(error)}）`, {
       code: 'output_dir_unwritable',
     })
   }
-  return { dir: fallback, fallback: true, explicit: false }
+  return { dir, fallback: false, explicit: false }
 }
 
 export function jobDirectoryCandidates({ env = process.env, cwd = process.cwd(), homeDir } = {}) {

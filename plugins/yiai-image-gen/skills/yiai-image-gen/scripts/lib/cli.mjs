@@ -696,11 +696,7 @@ async function handleGenerate(ctx, parsed) {
   const outputDir = await resolveOutputDirectory({
     explicit: parsed.outputDir,
     cwd: ctx.cwd,
-    homeDir: ctx.homeDir,
   })
-  if (outputDir.fallback) {
-    ctx.io.err(`注意: 默认输出目录不可写，已改用当前工作目录下的 ${outputDir.dir}。实际路径会随结果打印。`)
-  }
   const jobsDir = await resolveJobsDirectory(ctx)
   if (jobsDir.fallback) {
     ctx.io.err(`注意: 默认任务记录目录不可写，已改用当前工作目录下的 ${jobsDir.dir}。`)

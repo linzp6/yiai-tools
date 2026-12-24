@@ -167,17 +167,19 @@ test('CLI set-key rejects keys containing whitespace without writing them', asyn
   }
 })
 
-test('default output falls back to ./yiai-images when the home Pictures path is unusable', async () => {
+test('default output is ./yiai-image-gen in the current workspace, even when home Pictures is writable', async () => {
   const root = await makeTempDir()
   try {
-    const fakeHomeFile = path.join(root, 'not-a-directory')
-    await fs.writeFile(fakeHomeFile, 'x')
+    const home = path.join(root, 'home')
     const cwd = path.join(root, 'workspace')
-    await fs.mkdir(cwd)
-    const resolved = await resolveOutputDirectory({ homeDir: fakeHomeFile, cwd })
-    assert.equal(resolved.fallback, true)
-    assert.equal(resolved.dir, path.join(cwd, 'yiai-images'))
+    await fs.mkdir(path.join(home, 'Pictures'), { recursive: true })
+    await fs.mkdir(cwd, { recursive: true })
+    const resolved = await resolveOutputDirectory({ homeDir: home, cwd })
+    assert.equal(resolved.fallback, false)
+    assert.equal(resolved.explicit, false)
+    assert.equal(resolved.dir, path.join(cwd, 'yiai-image-gen'))
     assert.equal((await fs.stat(resolved.dir)).isDirectory(), true)
+    await assert.rejects(fs.access(path.join(home, 'Pictures', 'yiai-image-gen')))
   } finally {
     await removeTempDir(root)
   }

@@ -1,5 +1,5 @@
 export const PLUGIN_NAME = 'yiai-image-gen'
-export const VERSION = '0.6.4'
+export const VERSION = '0.6.5'
 export const DEFAULT_MODEL = 'gpt-image-2'
 
 export const MAX_ITEMS_PER_RUN = 100
@@ -16,5 +16,5 @@ export const MAX_API_RESPONSE_BYTES = 256 * 1024 * 1024
 export const MAX_DOWNLOAD_BYTES = 128 * 1024 * 1024
 export const MAX_REDIRECTS = 5
 
-export const DEFAULT_OUTPUT_FALLBACK = 'yiai-images'
+export const DEFAULT_OUTPUT_DIR = 'yiai-image-gen'
 export const DEFAULT_JOBS_FALLBACK = '.yiai-image-gen-jobs'

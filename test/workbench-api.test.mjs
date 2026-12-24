@@ -182,7 +182,7 @@ async function setup(t, options = {}) {
     env,
     sessions,
     workingDirectory,
-    defaultOutput: path.join(root, 'Pictures', 'yiai-image-gen'),
+    defaultOutput: path.join(root, 'yiai-image-gen'),
     fallbackOutput: path.join(root, 'yiai-images'),
     sessions,
     server,
@@ -225,11 +225,14 @@ test('the workbench route is exact, authenticated and guarded by an effect', () 
 
 test('the workbench library exposes readable generated images without leaking local paths', async (t) => {
   const { root, defaultOutput, fallbackOutput, getJson } = await setup(t)
+  const legacyGlobalOutput = path.join(root, 'Pictures', 'yiai-image-gen')
   await fs.mkdir(defaultOutput, { recursive: true })
   await fs.mkdir(fallbackOutput, { recursive: true })
+  await fs.mkdir(legacyGlobalOutput, { recursive: true })
   await fs.writeFile(path.join(defaultOutput, 'generated-alpha.png'), PNG_BYTES)
   await fs.writeFile(path.join(defaultOutput, 'not-an-image.png'), 'not an image')
   await fs.writeFile(path.join(root, 'outside.png'), PNG_BYTES)
+  await fs.writeFile(path.join(legacyGlobalOutput, 'another-workspaces-image.png'), PNG_BYTES)
   const gif = Buffer.concat([Buffer.from('GIF89a'), Buffer.alloc(20)])
   await fs.writeFile(path.join(fallbackOutput, 'generated-beta.gif'), gif)
 
@@ -371,6 +374,7 @@ test('job submission maps ordered references and generation parameters to the of
   assert.equal(calls.length, 1)
   const { argv, options } = calls[0]
   assert.equal(argv[argv.indexOf('--prompt') + 1], '把两张图合成一张海报')
+  assert.equal(argv[argv.indexOf('--output-dir') + 1], path.join(root, 'yiai-image-gen'))
   assert.equal(argv[argv.indexOf('--model') + 1], 'gpt-image-2')
   assert.equal(argv[argv.indexOf('--aspect') + 1], '16:9')
   assert.equal(argv[argv.indexOf('--resolution') + 1], '2K')
@@ -495,6 +499,9 @@ test('the real CLI submits one generation, exposes only safe results and reuses 
   assert.equal(upstream.requests.length, 1)
   assert.equal(upstream.requests[0].url, '/v1/images/generations')
   assert.equal(upstream.requests[0].headers.authorization, `Bearer ${API_KEY}`)
+  const outputDir = path.join(root, 'yiai-image-gen')
+  assert.deepEqual(await fs.readdir(outputDir), [`${submitted.json.jobId}-01-01.png`])
+  await assert.rejects(fs.access(path.join(root, 'Pictures', 'yiai-image-gen')), { code: 'ENOENT' })
 
   const duplicatePoll = await getJson('job', { jobId: submitted.json.jobId })
   assert.equal(duplicatePoll.json.items[0].state, 'saved')
