@@ -15,7 +15,9 @@ import {
 import {
   PNG_BYTES,
   cleanEnv,
+  encodePngRgba,
   jsonResult,
+  makeMaskPng,
   makeTempDir,
   removeTempDir,
   sendJson,
@@ -165,6 +167,15 @@ async function setup(t, options = {}) {
     return { response, json: await response.json() }
   }
 
+  async function uploadMask(bytes, session, contentType = 'image/png') {
+    const response = await fetch(apiUrl('mask', { session }), {
+      method: 'POST',
+      headers: { 'content-type': contentType },
+      body: bytes,
+    })
+    return { response, json: await response.json() }
+  }
+
   return {
     root,
     stateDir,
@@ -179,6 +190,7 @@ async function setup(t, options = {}) {
     getJson,
     postJson,
     upload,
+    uploadMask,
   }
 }
 
@@ -847,4 +859,172 @@ test('only readable owned records block a new submission', async (t) => {
   assert.equal(blocked.response.status, 500)
   assert.equal(blocked.json.code, 'workbench_records_unreadable')
   assert.equal(calls.length, 1)
+})
+
+test('local masks are validated RGBA PNGs, content-addressed, private and never enter the reference library', async (t) => {
+  const calls = []
+  const { upload, uploadMask, getJson, apiUrl, postJson } = await setup(t, {
+    handlerOptions: {
+      async runJob() {
+        calls.push('unexpected run')
+        return 1
+      },
+    },
+  })
+  const rgba = encodePngRgba(4, 3, Buffer.alloc(4 * 3 * 4, 255))
+  const mask = makeMaskPng(4, 3, [[1, 1], [2, 1]])
+  const uploaded = await uploadMask(mask, SESSION_A)
+  assert.equal(uploaded.response.status, 201)
+  assert.match(uploaded.json.mask.assetId, /^[a-f0-9]{64}$/)
+  assert.equal(uploaded.json.mask.width, 4)
+  assert.equal(uploaded.json.mask.height, 3)
+  assert.equal(uploaded.json.mask.bytes, mask.length)
+
+  const duplicate = await uploadMask(mask, SESSION_A)
+  assert.equal(duplicate.response.status, 201)
+  assert.equal(duplicate.json.mask.assetId, uploaded.json.mask.assetId)
+  const library = await getJson('library')
+  assert.equal(library.json.items.some((item) => item.id === uploaded.json.mask.assetId), false)
+  const direct = await apiUrl('asset', { query: { id: uploaded.json.mask.assetId } })
+  assert.equal((await fetch(direct)).status, 404)
+
+  const empty = await uploadMask(makeMaskPng(3, 2, []), SESSION_A)
+  assert.equal(empty.response.status, 400)
+  assert.equal(empty.json.code, 'invalid_mask_empty')
+  const gray = await uploadMask(PNG_BYTES, SESSION_A)
+  assert.equal(gray.response.status, 400)
+  assert.equal(gray.json.code, 'invalid_mask_image')
+  const wrongType = await uploadMask(mask, SESSION_A, 'image/jpeg')
+  assert.equal(wrongType.response.status, 415)
+  assert.equal(wrongType.json.code, 'invalid_mask_type')
+  const text = await uploadMask(Buffer.from('not png'), SESSION_A)
+  assert.equal(text.response.status, 400)
+  assert.equal(text.json.code, 'invalid_mask_image')
+
+  const source = await upload(rgba, SESSION_A)
+  const sourceId = source.json.asset.id
+  const validMaskId = uploaded.json.mask.assetId
+  for (const [maskValue, code] of [
+    [null, 'invalid_mask'],
+    [{ referenceId: sourceId }, 'invalid_mask'],
+    [{ referenceId: sourceId, assetId: validMaskId, extra: true }, 'invalid_mask'],
+    [{ referenceId: '0'.repeat(64), assetId: validMaskId }, 'invalid_mask'],
+  ]) {
+    const result = await postJson('jobs', { prompt: 'x', model: 'gpt-image-2', references: [sourceId], mask: maskValue })
+    assert.equal(result.response.status, 400)
+    assert.equal(result.json.code, code)
+  }
+
+  const wrongSize = await uploadMask(makeMaskPng(5, 3, [[0, 0]]), SESSION_A)
+  const mismatch = await postJson('jobs', {
+    prompt: 'x',
+    model: 'gpt-image-2',
+    references: [sourceId],
+    mask: { referenceId: sourceId, assetId: wrongSize.json.mask.assetId },
+  })
+  assert.equal(mismatch.response.status, 400)
+  assert.equal(mismatch.json.code, 'mask_dimensions_mismatch')
+
+  const asReference = await postJson('jobs', { prompt: 'x', model: 'gpt-image-2', references: [validMaskId] })
+  assert.equal(asReference.response.status, 400)
+  assert.equal(asReference.json.code, 'reference_not_found')
+
+  const foreignSource = await upload(rgba, SESSION_B)
+  const foreignId = foreignSource.json.asset.id
+  const foreignMask = await postJson('jobs', {
+    prompt: 'x',
+    model: 'gpt-image-2',
+    references: [foreignId],
+    mask: { referenceId: foreignId, assetId: validMaskId },
+  }, SESSION_B)
+  assert.equal(foreignMask.response.status, 400)
+  assert.equal(foreignMask.json.code, 'mask_not_found')
+  assert.equal(calls.length, 0)
+})
+
+test('the real CLI applies a persisted local mask to the first reference and never retries it with another request', async (t) => {
+  const upstream = await startServer((req, res) => sendJson(res, 200, jsonResult()))
+  t.after(() => upstream.close())
+  const {
+    root, env, sessions, workingDirectory, upload, uploadMask, postJson, getJson,
+  } = await setup(t, {
+    env: {
+      YIAI_IMAGE_BASE_URL: upstream.baseUrl,
+      YIAI_IMAGE_API_KEY: API_KEY,
+    },
+  })
+  const source = encodePngRgba(4, 3, Buffer.alloc(4 * 3 * 4, 255))
+  const maskBytes = makeMaskPng(4, 3, [[1, 1], [2, 1]])
+  const sourceAsset = await upload(source, SESSION_A)
+  const uploadedMask = await uploadMask(maskBytes, SESSION_A)
+  const sourceId = sourceAsset.json.asset.id
+  const payload = {
+    submissionId: newSubmissionId(),
+    prompt: '只把标记的像素区域改成蓝色',
+    model: 'gpt-image-2',
+    references: [sourceId],
+    mask: { referenceId: sourceId, assetId: uploadedMask.json.mask.assetId },
+    count: 1,
+  }
+  const submitted = await waitFor(async () => {
+    const attempt = await postJson('jobs', payload)
+    return attempt.response.status === 409 ? null : attempt
+  })
+  assert.equal(submitted.response.status, 202, JSON.stringify(submitted.json))
+  assert.equal(submitted.json.jobId, payload.submissionId)
+  const terminal = await waitFor(async () => {
+    const state = await getJson('job', { jobId: payload.submissionId })
+    return state.json.terminal ? state.json : null
+  })
+  assert.equal(terminal.command, 'edit')
+  assert.equal(terminal.request.hasMask, true)
+  assert.equal(terminal.items[0].state, 'saved')
+  assert.equal(terminal.items[0].assets.length, 1)
+  assert.equal(upstream.requests.length, 1)
+  const request = upstream.requests[0]
+  assert.equal(request.url, '/v1/images/edits')
+  assert.match(request.headers['content-type'], /^multipart\/form-data;/)
+  assert.match(request.body.toString('latin1'), /name="image"; filename="[^"]+"/)
+  assert.ok(request.body.includes(Buffer.from('name="mask"; filename="')))
+  assert.ok(request.body.includes(Buffer.from('Content-Type: image/png')))
+  assert.ok(request.body.indexOf(maskBytes) >= 0, 'upstream must receive the exact RGBA mask bytes')
+  assert.ok(request.body.indexOf(source) >= 0, 'upstream must receive the original reference bytes')
+
+  const replay = await postJson('jobs', payload)
+  assert.equal(replay.response.status, 202)
+  assert.equal(replay.json.jobId, payload.submissionId)
+  assert.equal(upstream.requests.length, 1)
+
+  const replacement = createWorkbenchHandler({
+    sessions, workingDirectory, env, homeDir: root,
+  })
+  const reloaded = await startHandlerServer(replacement)
+  t.after(() => reloaded.close())
+  const replayAfterReload = await postWorkbench(reloaded.baseUrl, payload)
+  assert.equal(replayAfterReload.status, 202)
+  assert.equal(replayAfterReload.json.jobId, payload.submissionId)
+  assert.equal(upstream.requests.length, 1)
+
+  const nextId = newSubmissionId()
+  const resubmitted = await postWorkbench(reloaded.baseUrl, { ...payload, submissionId: nextId, prompt: '把标记区域改成绿色' })
+  assert.equal(resubmitted.status, 202, JSON.stringify(resubmitted.json))
+  const nextTerminal = await waitFor(async () => {
+    const state = await getJson('job', { jobId: nextId })
+    return state.json.terminal ? state.json : null
+  })
+  assert.equal(nextTerminal.items[0].state, 'saved')
+  assert.equal(upstream.requests.length, 2)
+  assert.ok(upstream.requests[1].body.indexOf(maskBytes) >= 0, 'stored mask remains usable after a host reload')
+
+  const unsupportedId = newSubmissionId()
+  const unsupported = await postJson('jobs', {
+    ...payload,
+    submissionId: unsupportedId,
+    model: 'gemini-3-pro-image',
+    prompt: 'unsupported masked call should fail before network',
+  })
+  assert.equal(unsupported.response.status, 400)
+  assert.equal(unsupported.json.code, 'generation_not_started')
+  assert.match(unsupported.json.error, /不支持局部遮罩/)
+  assert.equal(upstream.requests.length, 2)
 })

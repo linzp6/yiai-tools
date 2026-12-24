@@ -39,6 +39,7 @@
   "profiles": {
     "gpt-image": {
       "label": "GPT Image",
+      "supports_mask": true,
       "aspects": ["1:1", "3:2", "2:3", "4:3", "3:4", "16:9", "9:16", "21:9", "2:1", "1:2"],
       "resolutions": ["1K", "2K", "4K"],
       "default_aspect": "1:1",
@@ -88,6 +89,7 @@
     },
     "grok": {
       "label": "Grok Imagine",
+      "supports_mask": true,
       "aspects": ["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "2:1", "1:2", "19.5:9", "9:19.5", "20:9", "9:20"],
       "resolutions": ["1K", "2K"],
       "native_fields": {

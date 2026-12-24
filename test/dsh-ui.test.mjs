@@ -7,6 +7,7 @@ import {
   IMAGE_CONFIG_PATH,
   createImageConfigHandler,
   getImageConfigState,
+  profileCapabilities,
   registerImageConfigRoute,
   saveImageConfig,
 } from '../dsh/image-config-api.mjs'
@@ -19,6 +20,13 @@ import {
 } from './helpers.mjs'
 
 const API_KEY = 'sk-dsh-image-config-secret-4321'
+
+test('image configuration advertises masks only for the verified model profiles', () => {
+  const profiles = profileCapabilities()
+  assert.equal(profiles['gpt-image'].supportsMask, true)
+  assert.equal(profiles.grok.supportsMask, true)
+  assert.equal(profiles.generic.supportsMask, false)
+})
 
 async function startHandlerServer(handler) {
   const server = http.createServer((req, res) => {

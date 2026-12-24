@@ -76,6 +76,7 @@ export function profileCapabilities() {
       : []
     result[id] = {
       label: definition.label,
+      supportsMask: definition.supports_mask === true,
       supportsAspect: Array.isArray(definition.aspects),
       supportsResolution: Array.isArray(definition.resolutions),
       supportsSize: true,

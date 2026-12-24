@@ -16,6 +16,10 @@ import {
 } from '../plugins/yiai-image-gen/skills/yiai-image-gen/scripts/lib/config.mjs'
 import { detectImageType } from '../plugins/yiai-image-gen/skills/yiai-image-gen/scripts/lib/images.mjs'
 import {
+  inspectMask,
+  readImageDimensions,
+} from '../plugins/yiai-image-gen/skills/yiai-image-gen/scripts/lib/mask.mjs'
+import {
   findJobFile,
   listJobFiles,
   readJobFile,
@@ -56,6 +60,7 @@ const JOB_KEYS = new Set([
   'model',
   'count',
   'references',
+  'mask',
   'aspect',
   'resolution',
   'size',
@@ -138,12 +143,26 @@ function normalizeJobPayload(payload) {
     && (typeof payload.submissionId !== 'string' || !SUBMISSION_ID_PATTERN.test(payload.submissionId))) {
     throw new WorkbenchError('submissionId 格式无效。', 400, 'invalid_submission')
   }
+  let mask
+  if (payload.mask !== undefined) {
+    const value = payload.mask
+    if (!isPlainObject(value) || Object.keys(value).length !== 2
+      || typeof value.referenceId !== 'string' || !ASSET_ID_PATTERN.test(value.referenceId)
+      || typeof value.assetId !== 'string' || !ASSET_ID_PATTERN.test(value.assetId)) {
+      throw new WorkbenchError('mask 必须包含有效的 referenceId 和 assetId。', 400, 'invalid_mask')
+    }
+    if (rawReferences.length === 0 || rawReferences[0] !== value.referenceId) {
+      throw new WorkbenchError('局部遮罩只能对应第一张参考图。', 400, 'invalid_mask')
+    }
+    mask = { referenceId: value.referenceId, assetId: value.assetId }
+  }
 
   return {
     submissionId: payload.submissionId,
     prompt: payload.prompt,
     count,
     references: [...rawReferences],
+    mask,
     model: optionalText(payload.model, 'model'),
     aspect: optionalText(payload.aspect, 'aspect'),
     resolution: optionalText(payload.resolution, 'resolution'),
@@ -490,6 +509,7 @@ export function createWorkbenchHandler({
         background: typeof request.background === 'string' ? request.background : null,
         outputFormat: typeof request.output_format === 'string' ? request.output_format : null,
         referenceCount: Number.isInteger(request.reference_count) ? request.reference_count : 0,
+        hasMask: request.has_mask === true,
       },
       active,
       running,
@@ -542,6 +562,72 @@ export function createWorkbenchHandler({
     return publicAsset(entry)
   }
 
+  function maskDirectory(ws) {
+    return path.join(configDirectory(ws.options), 'workbench', 'masks', ws.key)
+  }
+
+  async function resolveMaskAsset(ws, id) {
+    if (!ASSET_ID_PATTERN.test(id)) return null
+    let directory
+    let realPath
+    try {
+      directory = await fs.realpath(maskDirectory(ws))
+      realPath = await fs.realpath(path.join(directory, `${id}.png`))
+    } catch {
+      return null
+    }
+    if (path.relative(directory, realPath) !== `${id}.png`) return null
+    let data
+    try {
+      const stat = await fs.stat(realPath)
+      if (!stat.isFile() || stat.size <= 0 || stat.size > WORKBENCH_REFERENCE_LIMIT_BYTES) return null
+      data = await fs.readFile(realPath)
+    } catch {
+      return null
+    }
+    if (sha256(data) !== id) return null
+    return { id, realPath, data }
+  }
+
+  async function uploadMask(ws, req) {
+    const contentType = String(req.headers['content-type'] || '').split(';', 1)[0].trim().toLowerCase()
+    if (contentType !== 'image/png') {
+      throw new WorkbenchError('局部遮罩必须使用 image/png 上传。', 415, 'invalid_mask_type')
+    }
+    const body = await readRequestBody(req, WORKBENCH_REFERENCE_LIMIT_BYTES, 'mask_too_large')
+    if (body.length === 0) throw new WorkbenchError('局部遮罩不能为空。', 400, 'invalid_mask_image')
+    let info
+    try {
+      info = inspectMask(body)
+    } catch (error) {
+      throw new WorkbenchError(error.message, 400, error.code || 'invalid_mask_image')
+    }
+    const directory = maskDirectory(ws)
+    await fs.mkdir(directory, { recursive: true, mode: 0o700 })
+    const root = await fs.realpath(directory)
+    if (root !== directory && !isWithin(path.dirname(root), root)) {
+      throw new WorkbenchError('无法使用遮罩存储目录。', 500, 'mask_storage_failed')
+    }
+    const id = sha256(body)
+    const destination = path.join(root, `${id}.png`)
+    const temporary = path.join(root, `.${crypto.randomBytes(8).toString('hex')}.tmp`)
+    try {
+      await fs.writeFile(temporary, body, { flag: 'wx', mode: 0o600 })
+      try {
+        await fs.link(temporary, destination)
+      } catch (error) {
+        if (error?.code !== 'EEXIST') throw error
+      }
+    } catch {
+      throw new WorkbenchError('无法保存局部遮罩。', 500, 'mask_storage_failed')
+    } finally {
+      await fs.rm(temporary, { force: true }).catch(() => {})
+    }
+    const stored = await resolveMaskAsset(ws, id)
+    if (!stored) throw new WorkbenchError('无法读取刚保存的局部遮罩。', 500, 'mask_storage_failed')
+    return { assetId: id, width: info.width, height: info.height, bytes: body.length }
+  }
+
   async function buildArgv(ws, input) {
     const argv = ['--prompt', input.prompt]
     if (input.model) argv.push('--model', input.model)
@@ -553,6 +639,7 @@ export function createWorkbenchHandler({
     if (input.outputFormat) argv.push('--output-format', input.outputFormat)
     if (input.references.length > 0) {
       const paths = []
+      const entries = []
       for (const id of input.references) {
         let entry = await assetById(ws, id, { refresh: false })
         if (!entry) entry = await assetById(ws, id, { refresh: true })
@@ -561,9 +648,35 @@ export function createWorkbenchHandler({
           throw new WorkbenchError('参考图只支持不超过 20MB 的 PNG、JPEG 或 WebP。', 400, 'reference_image_type')
         }
         paths.push(entry.realPath)
+        entries.push(entry)
       }
       argv.push('--edit')
       for (const referencePath of paths) argv.push('--image', referencePath)
+      if (input.mask) {
+        if (entries[0].id !== input.mask.referenceId) {
+          throw new WorkbenchError('局部遮罩只能对应第一张参考图。', 400, 'invalid_mask')
+        }
+        const mask = await resolveMaskAsset(ws, input.mask.assetId)
+        if (!mask) throw new WorkbenchError('局部遮罩已不存在，请重新标注。', 400, 'mask_not_found')
+        let info
+        try {
+          info = inspectMask(mask.data)
+        } catch (error) {
+          throw new WorkbenchError('保存的局部遮罩无效，请重新标注。', 400, 'invalid_mask_image')
+        }
+        let source
+        let dimensions
+        try {
+          source = await fs.readFile(entries[0].realPath)
+          dimensions = readImageDimensions(source)
+        } catch {
+          throw new WorkbenchError('无法核对第一张参考图与遮罩的尺寸。', 400, 'invalid_mask_source')
+        }
+        if (info.width !== dimensions.width || info.height !== dimensions.height) {
+          throw new WorkbenchError('局部遮罩尺寸与第一张参考图不一致，请重新标注。', 400, 'mask_dimensions_mismatch')
+        }
+        argv.push('--mask', mask.realPath)
+      }
     }
     argv.push('--count', String(input.count), '--concurrency', '1')
     return { argv, input }
@@ -737,12 +850,16 @@ export function createWorkbenchHandler({
         return
       }
       if (req.method === 'POST') {
-        if (action !== 'reference' && action !== 'jobs') {
+        if (action !== 'reference' && action !== 'mask' && action !== 'jobs') {
           throw new WorkbenchError('不支持的工作台操作。', 400, 'invalid_action')
         }
         const ws = await workspaceFor(url.searchParams.get('sessionId'))
         if (action === 'reference') {
           sendJson(res, 201, { asset: await uploadReference(ws, req) })
+          return
+        }
+        if (action === 'mask') {
+          sendJson(res, 201, { mask: await uploadMask(ws, req) })
           return
         }
         await submitJob(ws, req, res)

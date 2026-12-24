@@ -26,6 +26,9 @@ export function validateProfilesData(data = readProfilesData()) {
   if (!generic || typeof generic.label !== 'string') fail('必须定义 generic 档位')
   for (const [name, profile] of Object.entries(profiles)) {
     if (!profile || typeof profile.label !== 'string' || !profile.label) fail(`档位 ${name} 缺少 label`)
+    if (profile && profile.supports_mask !== undefined && typeof profile.supports_mask !== 'boolean') {
+      fail(`档位 ${name} 的 supports_mask 必须是布尔值`)
+    }
   }
   const gpt = profiles['gpt-image']
   if (!gpt) {

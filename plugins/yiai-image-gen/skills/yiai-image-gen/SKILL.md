@@ -1,6 +1,6 @@
 ---
 name: yiai-image-gen
-description: Generate or edit images through the user's self-hosted YiAI gateway with its Images API. Use for 文生图、改图、GIF 动图、多张参考图、保存生成图片、配置默认模型或生图参数、选择 gpt-image / Gemini 图片 / Nano Banana / Grok Imagine / Seedream 模型、批量出图、检查中断任务或免费重下图片；requires Node.js 18+ and a YiAI gateway URL plus API key configured locally.
+description: Generate or edit images through the user's self-hosted YiAI gateway with its Images API. Use for 文生图、改图、局部遮罩重绘、GIF 动图、多张参考图、保存生成图片、配置默认模型或生图参数、选择 gpt-image / Gemini 图片 / Nano Banana / Grok Imagine / Seedream 模型、批量出图、检查中断任务或免费重下图片；requires Node.js 18+ and a YiAI gateway URL plus API key configured locally.
 ---
 
 # YiAI 生图（yiai-image-gen）
@@ -85,9 +85,9 @@ node "<SKILL_DIR>/scripts/generate.mjs" --get-config
 
 内置档位如下；不要给用户承诺超出下文的能力：
 
-- **`gpt-image`**：识别 `gpt-image-*`。支持 `--aspect`（1:1、3:2、2:3、4:3、3:4、16:9、9:16、21:9、2:1、1:2）与 `--resolution`（1K、2K、4K），由 CLI 换算成精确 `size`；支持 `--quality`、`--background`、`--output-format`。输出格式可选 `png`、`jpeg`、`webp`、`gif`；`gif` 需要具体模型支持（例如 `gpt-image-2.6-sunburst`）。`--background transparent` 仍然需要 PNG 或 WebP（未指定输出格式时 CLI 会使用 PNG）。
-- **`grok`**：识别 `grok-imagine`、`grok-imagine-edit`、`grok-imagine-image*`。支持 13 种 `--aspect` 和 1K/2K `--resolution`，CLI 写入 YiAI Grok 接口的 `aspect_ratio`/`resolution`；改图最多 3 张参考图。此档位不接受 `--quality`、`--background`、`--output-format`。
-- **`generic`**：Gemini 图片、Seedream 和未识别模型走通用模式。它不换算 `--aspect`/`--resolution`，只提交显式的 `--size` 等公共字段；CLI 会提示能力未校验，实际是否支持由模型和网关决定。
+- **`gpt-image`**：识别 `gpt-image-*`。支持 `--aspect`（1:1、3:2、2:3、4:3、3:4、16:9、9:16、21:9、2:1、1:2）与 `--resolution`（1K、2K、4K），由 CLI 换算成精确 `size`；支持 `--quality`、`--background`、`--output-format`。输出格式可选 `png`、`jpeg`、`webp`、`gif`；`gif` 需要具体模型支持（例如 `gpt-image-2.6-sunburst`）。`--background transparent` 仍然需要 PNG 或 WebP（未指定输出格式时 CLI 会使用 PNG）。支持 `--mask` 局部重绘。
+- **`grok`**：识别 `grok-imagine`、`grok-imagine-edit`、`grok-imagine-image*`。支持 13 种 `--aspect` 和 1K/2K `--resolution`，CLI 写入 YiAI Grok 接口的 `aspect_ratio`/`resolution`；改图最多 3 张参考图。此档位不接受 `--quality`、`--background`、`--output-format`。支持 `--mask` 局部重绘。
+- **`generic`**：Gemini 图片、Seedream 和未识别模型走通用模式。它不换算 `--aspect`/`--resolution`，只提交显式的 `--size` 等公共字段；CLI 会提示能力未校验，实际是否支持由模型和网关决定。它不接受 `--mask`，不要把遮罩改走通用档位或静默当成普通改图。
 - 如果用户的模型是自定义别名，但你确知它对应 GPT Image 或 Grok Imagine，可用 `--profile gpt-image` 或 `--profile grok` 明确指定档位；不要靠猜。
 
 ## 参数与请求
@@ -98,7 +98,9 @@ node "<SKILL_DIR>/scripts/generate.mjs" --get-config
 - 改图且用户没有要求新比例时，不要添加 `--aspect`/`--resolution`/`--size`，让上游参考原图形状。
 - `--quality`、`--background`、`--output-format` 只能传公共接口支持的值；不要发明模型私有字段。档位不支持时移除参数，不要改用 `generic` 来绕过能力检查，除非用户明确要原样透传并理解可能被拒。
 - 用户要 GIF 动图时，只有在模型属于 GPT Image 档位且已知支持 GIF（如 `gpt-image-2.6-sunburst`）时添加 `--output-format gif`，并在提示词里描述动作和循环；不要只把“GIF”写进提示词。当前 CLI 未暴露帧数、帧间隔等 GIF 专属参数，使用模型默认值；其他档位或模型不支持时不要自动换模型或换格式重试。
-- `--image <本地路径或公网 URL>` 支持 PNG、JPEG、WebP，单文件不超过 20MB；`--edit` 至少需要一个 `--image`，可以重复多次。不支持 mask 和内联 data URL 作为输入。
+- `--image <本地路径或公网 URL>` 支持 PNG、JPEG、WebP，单文件不超过 20MB；`--edit` 至少需要一个 `--image`，可以重复多次。不接受内联 data URL 作为输入。
+- 局部改图使用 `--edit --mask <本地 PNG> --image <第一张本地原图>`，可继续按顺序附加其他参考图。`--mask` 只能是 GPT Image 或 Grok Imagine 档位，不能用于通用档位、文生图、没有 `--image` 或第一张是 URL 的请求。遮罩必须是 8 位 RGBA、非隔行 PNG，宽高与第一张参考图完全一致，各自不超过 4096 像素、文件不超过 20MB，并同时包含透明和已标记像素。透明 alpha=0 是可修改区域，非零 alpha（画笔写出白色不透明）是受保护的原图像素；不要把灰度 JPEG 或只含 alpha 的黑白预览当成遮罩。CLI 会检查这些约束，遮罩尺寸不符会直接预检失败，不会发送请求。
+- 只有用户明确要改局部时，才创建或使用遮罩。用户已经在 DSH 工作台涂抹时，可直接让其在工作台提交，不要重复提交或让用户再次上传；只有确有可用的图像工具时才自行生成遮罩，并先向用户说明标记区域。不能用 `--mask` 假装支持其他模型或把请求改成无遮罩的整图编辑。
 - 用户没有要求修改，只描述生成时，不要加 `--edit`。
 - 付费运行前，参数组合不合法、目录不可写或缺少凭据时 CLI 会直接失败，不会发出请求。遇到预检错误，先修正参数或配置再提交；不要把它当作生图失败。
 - 需要预览时使用 `--dry-run`：它不联网、不需要 Key，也不创建任务。不要在批量中为每一项分别运行 dry-run。
@@ -111,6 +113,7 @@ node "<SKILL_DIR>/scripts/generate.mjs" --model gemini-3-pro-image --prompt "把
 node "<SKILL_DIR>/scripts/generate.mjs" --model gpt-image-2 --prompt "透明背景熊猫贴纸" --background transparent --output-format png
 node "<SKILL_DIR>/scripts/generate.mjs" --model gpt-image-2.6-sunburst --prompt "灯笼左右摆动后回到起点，平滑循环" --output-format gif
 node "<SKILL_DIR>/scripts/generate.mjs" --prompt "雨夜霓虹城市海报" --size 1024x1536
+node "<SKILL_DIR>/scripts/generate.mjs" --model gpt-image-2 --edit --image "./room.png" --mask "./wall-region.png" --prompt "只把遮罩标记的墙面区域换成浅蓝色，其余保持不变"
 ```
 
 生成和改图默认保存到 `~/Pictures/yiai-image-gen`；用户明确给了 `--output-dir` 时才使用该目录。结果会打印绝对路径，把真实路径报告给用户。不要为了绕过权限问题擅自加 `--output-dir`。

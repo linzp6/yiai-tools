@@ -1,7 +1,7 @@
 {
   "name": "yiai-tools",
-  "version": "0.6.3",
-  "description": "通过自托管的 YiAI 网关，在 Agent 客户端中生成和修改图片、GIF 动图和视频；DSH 聊天输入框内提供生图和视频配置按钮。",
+  "version": "0.6.4",
+  "description": "通过自托管的 YiAI 网关，在 Agent 客户端中生成和修改图片、局部遮罩重绘、GIF 动图和视频；DSH 聊天输入框内提供生图和视频配置按钮。",
   "icon": "plugins/yiai-image-gen/assets/plugin-icon.png",
   "type": "module",
   "main": "./dsh/index.js",
@@ -35,7 +35,7 @@
     }
   },
   "scripts": {
-    "test": "node --test test/cli.test.mjs test/config.test.mjs test/http.test.mjs test/images.test.mjs test/plan.test.mjs test/profiles.test.mjs test/jobs.test.mjs test/proxy.test.mjs test/defaults.test.mjs test/preferences.test.mjs test/dsh-ui.test.mjs test/workbench-api.test.mjs test/video-providers.test.mjs test/video-cli.test.mjs test/video-model-specs.test.mjs test/video-dsh-config.test.mjs dsh/package.test.mjs",
+    "test": "node --test test/cli.test.mjs test/config.test.mjs test/http.test.mjs test/images.test.mjs test/mask.test.mjs test/plan.test.mjs test/profiles.test.mjs test/jobs.test.mjs test/proxy.test.mjs test/defaults.test.mjs test/preferences.test.mjs test/dsh-ui.test.mjs test/workbench-api.test.mjs test/video-providers.test.mjs test/video-cli.test.mjs test/video-model-specs.test.mjs test/video-dsh-config.test.mjs dsh/package.test.mjs",
     "check": "node --check dsh/index.js && node --check dsh/client.js && node --check dsh/image-config-api.mjs && node --check dsh/video-config-api.mjs && node --check dsh/workbench-api.mjs && node --check plugins/yiai-image-gen/skills/yiai-image-gen/scripts/generate.mjs && node --check plugins/yiai-video-gen/skills/yiai-video-gen/scripts/generate.mjs && node --check plugins/yiai-video-gen/skills/yiai-video-gen/scripts/lib/model-specs.mjs && npm test"
   },
   "peerDependencies": {

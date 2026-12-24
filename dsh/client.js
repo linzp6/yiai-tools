@@ -226,6 +226,35 @@ window.__ModuleLoader__.load({
       'workbench.state.billed-not-saved': '已生成但未全部保存；不要自动重发',
       'workbench.state.empty-result': '网关未返回图片；可能已扣费，不要自动重发',
       'workbench.state.other': '状态：{state}',
+      'workbench.maskOpen': '标注修改区域',
+      'workbench.maskContinue': '继续标注',
+      'workbench.maskEditing': '正在标注…',
+      'workbench.maskLoading': '正在读取参考图尺寸…',
+      'workbench.maskLoadFailed': '无法打开这张参考图的标注：{message}',
+      'workbench.maskReadFailed': '参考图无法读取，不能标注。',
+      'workbench.maskTooLarge': '图片尺寸 {width}×{height} 超过标注上限（最长边 {max} 像素）。请先缩小参考图。',
+      'workbench.maskEditorTitle': '局部改图 · 标注区域仅用于第 1 张参考图',
+      'workbench.maskHint': '用画笔涂抹要修改的地方。只有涂抹范围（导出遮罩时会对应透明通道）交给模型重绘，其余原图像素保持不变；用擦除可取消标记。',
+      'workbench.maskBrushTool': '画笔',
+      'workbench.maskEraserTool': '擦除',
+      'workbench.maskBrushSize': '笔刷大小 {size}px',
+      'workbench.maskBrushLabel': '笔刷大小',
+      'workbench.maskBrushPx': '{size} 像素',
+      'workbench.maskUndo': '撤销',
+      'workbench.maskRedo': '重做',
+      'workbench.maskClear': '清除标记',
+      'workbench.maskDone': '完成标注',
+      'workbench.maskReady': '已标记要修改的区域。仅第 1 张参考图的白色涂抹区域会被重绘。',
+      'workbench.maskNoMarks': '还没有标记区域；请先把要修改的地方涂成白色。',
+      'workbench.maskEmpty': '当前没有可修改的标记区域。请继续用画笔涂抹，或点「清除标记」后按普通改图提交。',
+      'workbench.maskAttached': '已附加局部遮罩：仅修改第 1 张参考图中的标记区域。',
+      'workbench.maskPending': '待确认的请求已保存原遮罩快照；重新提交只复用该请求，不会改用当前涂抹。',
+      'workbench.maskModelUnsupported': '当前模型不支持局部遮罩。请选择 GPT Image 或 Grok Imagine 模型。',
+      'workbench.maskModelHint': '选择 GPT Image 或 Grok Imagine 后，可以在第一张参考图上涂抹局部修改区域。',
+      'workbench.maskNeedReference': '先添加一张参考图，再标注要修改的区域。',
+      'workbench.maskPreparing': '正在保存遮罩…',
+      'workbench.maskUploadFailed': '保存遮罩失败：{message}',
+      'workbench.maskRequired': '已标记局部修改区域，请先完成遮罩保存，或清除标记后再提交。',
     }
 
     const en = {
@@ -444,6 +473,35 @@ window.__ModuleLoader__.load({
       'workbench.state.billed-not-saved': 'Generated but not fully saved; do not resend automatically',
       'workbench.state.empty-result': 'Gateway returned no images; charges may apply. Do not resend automatically',
       'workbench.state.other': 'Status: {state}',
+      'workbench.maskOpen': 'Mark edit area',
+      'workbench.maskContinue': 'Edit mask',
+      'workbench.maskEditing': 'Annotating…',
+      'workbench.maskLoading': 'Reading reference dimensions…',
+      'workbench.maskLoadFailed': 'Could not open the annotation for this reference: {message}',
+      'workbench.maskReadFailed': 'The reference image could not be loaded, so it cannot be annotated.',
+      'workbench.maskTooLarge': 'The image is {width}×{height}, above the annotation limit ({max} pixels on the longest side). Resize the reference first.',
+      'workbench.maskEditorTitle': 'Local edit · marks apply only to reference 1',
+      'workbench.maskHint': 'Paint over what should change. Only the painted region (transparent in the exported mask) is sent for inpainting; everything else stays protected. Use Eraser to remove marks.',
+      'workbench.maskBrushTool': 'Brush',
+      'workbench.maskEraserTool': 'Eraser',
+      'workbench.maskBrushSize': 'Brush size {size}px',
+      'workbench.maskBrushLabel': 'Brush size',
+      'workbench.maskBrushPx': '{size} pixels',
+      'workbench.maskUndo': 'Undo',
+      'workbench.maskRedo': 'Redo',
+      'workbench.maskClear': 'Clear marks',
+      'workbench.maskDone': 'Done annotating',
+      'workbench.maskReady': 'The edit area is marked. Only the white painted area on reference 1 will be repainted.',
+      'workbench.maskNoMarks': 'No region is marked yet. Paint the area to change in white.',
+      'workbench.maskEmpty': 'There is no marked edit area right now. Paint an area, or clear the marks to submit an ordinary image edit.',
+      'workbench.maskAttached': 'A local mask is attached: only the marked area on reference 1 will change.',
+      'workbench.maskPending': 'The unconfirmed request keeps its saved mask snapshot. Resending reuses that exact request and never uses the current painting.',
+      'workbench.maskModelUnsupported': 'The selected model does not support local masks. Choose a GPT Image or Grok Imagine model.',
+      'workbench.maskModelHint': 'Choose GPT Image or Grok Imagine to paint a local edit area on the first reference.',
+      'workbench.maskNeedReference': 'Add a reference before marking an area to edit.',
+      'workbench.maskPreparing': 'Saving mask…',
+      'workbench.maskUploadFailed': 'Could not save the mask: {message}',
+      'workbench.maskRequired': 'A local edit area is marked. Save the mask first, or clear the marks before submitting.',
     }
 
     const CSS = `
@@ -1354,6 +1412,128 @@ window.__ModuleLoader__.load({
   min-height: 34px;
   font-size: 13px;
 }
+.yiai-wb-maskPane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--dsw-alias-bg-base);
+}
+.yiai-wb-maskHead {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+}
+.yiai-wb-maskHeading {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  color: var(--dsw-alias-label-primary);
+  font-size: 12px;
+  line-height: 18px;
+}
+.yiai-wb-maskDims {
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.yiai-wb-maskTools {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+  background: var(--dsw-alias-bg-layer-1);
+}
+.yiai-wb .yiai-wb-maskTool {
+  min-height: 26px;
+  padding: 2px 8px;
+  font-size: 11px;
+}
+.yiai-wb .yiai-wb-maskTool.is-active {
+  border-color: var(--dsw-alias-brand-primary);
+  color: var(--dsw-alias-label-primary);
+  font-weight: 600;
+}
+.yiai-wb-maskBrush {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.yiai-wb-maskBrush input {
+  width: 104px;
+  accent-color: var(--dsw-alias-brand-primary);
+}
+.yiai-wb-maskToolsSpacer {
+  flex: 1;
+}
+.yiai-wb-maskViewport {
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  padding: 16px;
+  overflow: auto;
+  background: var(--dsw-alias-bg-layer-1);
+}
+.yiai-wb-maskStage {
+  position: relative;
+  flex: none;
+  max-width: 100%;
+  line-height: 0;
+}
+.yiai-wb-maskImage {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: calc(100vh - 245px);
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.yiai-wb-maskCanvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+  opacity: 0.58;
+}
+.yiai-wb-maskFoot {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--dsw-alias-border-l1);
+}
+.yiai-wb-maskReady {
+  color: var(--dsw-alias-state-success-primary);
+}
+.yiai-wb-maskActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 7px;
+}
 .yiai-wb-job {
   display: flex;
   flex-direction: column;
@@ -1502,6 +1682,7 @@ window.__ModuleLoader__.load({
       supportsQuality: false,
       supportsBackground: false,
       supportsOutputFormat: false,
+      supportsMask: false,
       aspects: [],
       resolutions: [],
       qualityValues: [],
@@ -3076,6 +3257,7 @@ window.__ModuleLoader__.load({
     const WORKBENCH_NODE_WIDTH = 230
     const WORKBENCH_MIN_SCALE = 0.25
     const WORKBENCH_MAX_SCALE = 2.5
+    const WORKBENCH_MASK_MAX_DIMENSION = 4096
     const WORKBENCH_ACTIVE_STATES = new Set(['queued', 'sending', 'responded'])
     // Only these explicit server responses prove that the guarded submission
     // did not create a task. Network errors, 5xx and bare HTTP status codes
@@ -3093,6 +3275,14 @@ window.__ModuleLoader__.load({
       'unsupported_media_type',
       'generation_not_started',
       'submission_conflict',
+      'invalid_mask',
+      'invalid_mask_image',
+      'invalid_mask_empty',
+      'invalid_mask_source',
+      'mask_too_large',
+      'mask_not_found',
+      'mask_dimensions_mismatch',
+      'mask_unreadable',
     ])
     const WORKBENCH_KNOWN_STATES = new Set([
       'queued',
@@ -3137,6 +3327,13 @@ window.__ModuleLoader__.load({
       const references = [...new Set(raw.references)]
       if (references.length !== raw.references.length) return null
       const payload = { prompt: raw.prompt, count: raw.count, references }
+      if (raw.mask !== undefined) {
+        if (references.length === 0 || !asPlainObject(raw.mask)
+          || Object.keys(raw.mask).length !== 2
+          || raw.mask.referenceId !== references[0]
+          || !validWorkbenchAssetId(raw.mask.assetId)) return null
+        payload.mask = { referenceId: references[0], assetId: raw.mask.assetId }
+      }
       for (const field of ['model', 'aspect', 'resolution', 'size', 'quality', 'background', 'outputFormat']) {
         const value = raw[field]
         if (value === undefined) continue
@@ -3155,6 +3352,76 @@ window.__ModuleLoader__.load({
 
     function clampWorkbenchScale(value) {
       return Math.min(WORKBENCH_MAX_SCALE, Math.max(WORKBENCH_MIN_SCALE, value))
+    }
+
+    function drawWorkbenchMaskDot(context, stroke) {
+      if (!stroke.points.length) return
+      context.save()
+      context.globalCompositeOperation = stroke.erase ? 'destination-out' : 'source-over'
+      context.fillStyle = 'white'
+      context.beginPath()
+      context.arc(stroke.points[0].x, stroke.points[0].y, stroke.size / 2, 0, Math.PI * 2)
+      context.fill()
+      context.restore()
+    }
+
+    function drawWorkbenchMaskSegment(context, stroke, from, to) {
+      context.save()
+      context.globalCompositeOperation = stroke.erase ? 'destination-out' : 'source-over'
+      context.strokeStyle = 'white'
+      context.lineWidth = stroke.size
+      context.lineCap = 'round'
+      context.lineJoin = 'round'
+      context.beginPath()
+      context.moveTo(from.x, from.y)
+      context.lineTo(to.x, to.y)
+      context.stroke()
+      context.restore()
+    }
+
+    function paintWorkbenchMaskHistory(canvas, draft) {
+      const context = canvas.getContext('2d')
+      if (!context) return
+      context.save()
+      context.globalCompositeOperation = 'source-over'
+      context.clearRect(0, 0, canvas.width, canvas.height)
+      context.restore()
+      for (const stroke of draft.strokes) {
+        drawWorkbenchMaskDot(context, stroke)
+        for (let index = 1; index < stroke.points.length; index += 1) {
+          drawWorkbenchMaskSegment(context, stroke, stroke.points[index - 1], stroke.points[index])
+        }
+      }
+    }
+
+    function workbenchMaskHasPaint(canvas) {
+      const context = canvas.getContext('2d')
+      if (!context) return false
+      // Scan in bands so a large reference never needs a second full-size RGBA copy.
+      const bandHeight = 128
+      for (let y = 0; y < canvas.height; y += bandHeight) {
+        const height = Math.min(bandHeight, canvas.height - y)
+        const pixels = context.getImageData(0, y, canvas.width, height).data
+        for (let index = 3; index < pixels.length; index += 4) {
+          if (pixels[index] !== 0) return true
+        }
+      }
+      return false
+    }
+
+    function loadWorkbenchImageDimensions(url) {
+      return new Promise((resolve, reject) => {
+        const image = new Image()
+        image.onload = () => {
+          if (!image.naturalWidth || !image.naturalHeight) {
+            reject(new Error('Invalid image dimensions'))
+            return
+          }
+          resolve({ width: image.naturalWidth, height: image.naturalHeight })
+        }
+        image.onerror = () => reject(new Error('Image load failed'))
+        image.src = url
+      })
     }
 
     function workbenchRequestUrl(action, sessionId, query = {}) {
@@ -3404,14 +3671,26 @@ window.__ModuleLoader__.load({
       const [jobError, setJobError] = useState(null)
       const [pollNonce, setPollNonce] = useState(0)
       const [panning, setPanning] = useState(false)
+      const [maskDraft, setMaskDraft] = useState(null)
+      const [maskOpen, setMaskOpen] = useState(false)
+      const [maskLoading, setMaskLoading] = useState(false)
+      const [maskError, setMaskError] = useState(null)
+      const [maskHasPaint, setMaskHasPaint] = useState(false)
+      const [maskSubmitting, setMaskSubmitting] = useState(false)
       const canvasRef = useRef(null)
       const dragRef = useRef(null)
+      const maskCanvasRef = useRef(null)
+      const maskStrokeRef = useRef(null)
+      const maskLoadTokenRef = useRef(null)
+      const maskUploadRef = useRef(false)
       const fileInputRef = useRef(null)
       const libraryAbortRef = useRef(null)
       const configAbortRef = useRef(null)
       const submitTokenRef = useRef(null)
       const sessionRef = useRef(sessionId)
+      const canvasStateRef = useRef(canvas)
       sessionRef.current = sessionId
+      canvasStateRef.current = canvas
 
       const pending = canvas.pendingJob && canvas.pendingJob.sessionId === sessionId ? canvas.pendingJob : null
       const pendingJobId = pending ? pending.jobId : null
@@ -3419,6 +3698,14 @@ window.__ModuleLoader__.load({
       const selectedModel = form.model || config?.defaultModel || ''
       const profile = config ? profileFor(config, profileIdForModel(config, selectedModel)) : FALLBACK_PROFILE
       const refCount = canvas.references.length
+      const maskSupported = Boolean(profile.supportsMask)
+      const maskMatchesFirst = Boolean(maskDraft && canvas.references[0] === maskDraft.referenceId)
+      // Any stroke or redo history, even one that currently leaves no pixels,
+      // expresses a local-edit intent. Never silently turn that draft into a
+      // full-image edit. Only an explicit clear resets both histories.
+      const maskActive = Boolean(maskMatchesFirst && maskDraft
+        && (maskDraft.strokes.length > 0 || maskDraft.redo.length > 0))
+      const maskMaxBrush = maskDraft ? Math.max(1, Math.floor(Math.min(maskDraft.width, maskDraft.height) / 3)) : 32
       const maxCount = Number.isInteger(limits.maxCount) && limits.maxCount > 0 ? limits.maxCount : WORKBENCH_DEFAULT_LIMITS.maxCount
       const maxReferenceBytes = Number.isFinite(limits.maxReferenceBytes) && limits.maxReferenceBytes > 0
         ? limits.maxReferenceBytes
@@ -3526,6 +3813,194 @@ window.__ModuleLoader__.load({
           background: '',
           outputFormat: '',
         }))
+      }
+
+      function discardMaskDraft() {
+        maskLoadTokenRef.current = null
+        maskStrokeRef.current = null
+        setMaskDraft(null)
+        setMaskOpen(false)
+        setMaskLoading(false)
+        setMaskHasPaint(false)
+        setMaskError(null)
+      }
+
+      async function openMaskEditor() {
+        if (!maskSupported) {
+          setMaskError(tr('workbench.maskModelUnsupported'))
+          return
+        }
+        if (pending) return
+        const referenceId = canvas.references[0]
+        if (!referenceId) {
+          setMaskError(tr('workbench.maskNeedReference'))
+          return
+        }
+        if (maskDraft && maskDraft.referenceId === referenceId) {
+          setMaskError(null)
+          setMaskOpen(true)
+          return
+        }
+        const token = {}
+        maskLoadTokenRef.current = token
+        setMaskLoading(true)
+        setMaskError(null)
+        try {
+          const dimensions = await loadWorkbenchImageDimensions(
+            workbenchRequestUrl('asset', sessionId, { id: referenceId }),
+          )
+          if (maskLoadTokenRef.current !== token || sessionRef.current !== sessionId) return
+          if (dimensions.width > WORKBENCH_MASK_MAX_DIMENSION || dimensions.height > WORKBENCH_MASK_MAX_DIMENSION) {
+            setMaskError(tr('workbench.maskTooLarge', {
+              width: dimensions.width,
+              height: dimensions.height,
+              max: WORKBENCH_MASK_MAX_DIMENSION,
+            }))
+            return
+          }
+          const maxBrush = Math.max(1, Math.floor(Math.min(dimensions.width, dimensions.height) / 3))
+          const initialBrush = Math.min(maxBrush, Math.max(4, Math.round(Math.min(dimensions.width, dimensions.height) * 0.035)))
+          setMaskDraft({
+            referenceId,
+            width: dimensions.width,
+            height: dimensions.height,
+            strokes: [],
+            redo: [],
+            brush: initialBrush,
+            tool: 'paint',
+          })
+          setMaskHasPaint(false)
+          setMaskOpen(true)
+        } catch {
+          if (maskLoadTokenRef.current !== token || sessionRef.current !== sessionId) return
+          setMaskError(tr('workbench.maskLoadFailed', { message: tr('workbench.maskReadFailed') }))
+        } finally {
+          if (maskLoadTokenRef.current === token) setMaskLoading(false)
+        }
+      }
+
+      function maskPointFromEvent(event) {
+        const element = maskCanvasRef.current
+        if (!element || !maskDraft) return null
+        const rect = element.getBoundingClientRect()
+        if (!rect.width || !rect.height) return null
+        const x = Math.min(maskDraft.width - 1, Math.max(0, (event.clientX - rect.left) * maskDraft.width / rect.width))
+        const y = Math.min(maskDraft.height - 1, Math.max(0, (event.clientY - rect.top) * maskDraft.height / rect.height))
+        return { x, y }
+      }
+
+      function handleMaskPointerDown(event) {
+        if (event.button !== 0 || !maskOpen || !maskDraft || !maskMatchesFirst || maskStrokeRef.current) return
+        const element = maskCanvasRef.current
+        const point = maskPointFromEvent(event)
+        const context = element?.getContext('2d')
+        if (!point || !context) return
+        event.preventDefault()
+        const stroke = {
+          erase: maskDraft.tool === 'erase',
+          size: maskDraft.brush,
+          points: [point],
+        }
+        maskStrokeRef.current = { pointerId: event.pointerId, stroke }
+        try {
+          element.setPointerCapture?.(event.pointerId)
+        } catch {
+          // Pointer capture is optional; pointer events still work over the canvas.
+        }
+        drawWorkbenchMaskDot(context, stroke)
+      }
+
+      function handleMaskPointerMove(event) {
+        const live = maskStrokeRef.current
+        if (!live || live.pointerId !== event.pointerId) return
+        const point = maskPointFromEvent(event)
+        const context = maskCanvasRef.current?.getContext('2d')
+        if (!point || !context) return
+        event.preventDefault()
+        const previous = live.stroke.points[live.stroke.points.length - 1]
+        if (previous.x === point.x && previous.y === point.y) return
+        live.stroke.points.push(point)
+        drawWorkbenchMaskSegment(context, live.stroke, previous, point)
+      }
+
+      function finishMaskStroke(event) {
+        const live = maskStrokeRef.current
+        if (!live || live.pointerId !== event.pointerId) return
+        maskStrokeRef.current = null
+        try {
+          if (event.currentTarget?.hasPointerCapture?.(event.pointerId)) {
+            event.currentTarget.releasePointerCapture(event.pointerId)
+          }
+        } catch {
+          // Ignore a capture that was already released.
+        }
+        const element = maskCanvasRef.current
+        if (!element || !maskDraft) return
+        if (event.type === 'pointercancel') {
+          paintWorkbenchMaskHistory(element, maskDraft)
+          setMaskHasPaint(workbenchMaskHasPaint(element))
+          return
+        }
+        const stroke = live.stroke
+        setMaskDraft((current) => {
+          if (!current) return current
+          return { ...current, strokes: [...current.strokes, stroke], redo: [] }
+        })
+        setMaskHasPaint(workbenchMaskHasPaint(element))
+      }
+
+      function undoMaskStroke() {
+        if (maskStrokeRef.current) return
+        setMaskDraft((current) => {
+          if (!current || current.strokes.length === 0) return current
+          const strokes = current.strokes.slice(0, -1)
+          const last = current.strokes[current.strokes.length - 1]
+          return { ...current, strokes, redo: [last, ...current.redo] }
+        })
+      }
+
+      function redoMaskStroke() {
+        if (maskStrokeRef.current) return
+        setMaskDraft((current) => {
+          if (!current || current.redo.length === 0) return current
+          return {
+            ...current,
+            strokes: [...current.strokes, current.redo[0]],
+            redo: current.redo.slice(1),
+          }
+        })
+      }
+
+      function clearMaskMarks() {
+        if (maskStrokeRef.current) return
+        setMaskDraft((current) => (current ? { ...current, strokes: [], redo: [] } : current))
+        setMaskHasPaint(false)
+      }
+
+      function setMaskTool(tool) {
+        if (maskStrokeRef.current) return
+        setMaskDraft((current) => (current ? { ...current, tool } : current))
+      }
+
+      function setMaskBrush(value) {
+        if (maskStrokeRef.current) return
+        const size = Math.min(maskMaxBrush, Math.max(1, Math.round(Number(value) || 1)))
+        setMaskDraft((current) => (current ? { ...current, brush: size } : current))
+      }
+
+      function encodeWorkbenchMask(draft) {
+        const element = document.createElement('canvas')
+        element.width = draft.width
+        element.height = draft.height
+        paintWorkbenchMaskHistory(element, draft)
+        return new Promise((resolve, reject) => {
+          element.toBlob((blob) => {
+            element.width = 0
+            element.height = 0
+            if (blob) resolve(blob)
+            else reject(new Error('Could not encode the mask'))
+          }, 'image/png')
+        })
       }
 
       function handleFieldChange(field, value) {
@@ -3720,6 +4195,8 @@ window.__ModuleLoader__.load({
       function removeSelectedNodes() {
         const removing = new Set(selected)
         if (removing.size === 0) return
+        const remainingReferences = canvas.references.filter((id) => !removing.has(id))
+        if (maskDraft && remainingReferences[0] !== maskDraft.referenceId) discardMaskDraft()
         setCanvas((current) => ({
           ...current,
           nodes: current.nodes.filter((node) => !removing.has(node.assetId)),
@@ -3753,8 +4230,12 @@ window.__ModuleLoader__.load({
       }
 
       function moveReference(index, delta) {
+        const target = index + delta
+        if (maskDraft && (index === 0 || target === 0)) {
+          const nextFirst = index === 0 ? canvas.references[target] : canvas.references[index]
+          if (nextFirst !== maskDraft.referenceId) discardMaskDraft()
+        }
         setCanvas((current) => {
-          const target = index + delta
           if (index < 0 || target < 0 || index >= current.references.length || target >= current.references.length) return current
           const references = [...current.references]
           const moved = references[index]
@@ -3765,6 +4246,7 @@ window.__ModuleLoader__.load({
       }
 
       function removeReference(assetId) {
+        if (maskDraft && assetId === maskDraft.referenceId) discardMaskDraft()
         setCanvas((current) => ({
           ...current,
           references: current.references.filter((id) => id !== assetId),
@@ -3828,11 +4310,12 @@ window.__ModuleLoader__.load({
       }
 
       async function handleSubmit() {
-        if (submitTokenRef.current) return
+        if (submitTokenRef.current || maskUploadRef.current) return
         setSubmitError(null)
         let requestSession = sessionId
         let submissionId
         let payload
+        let maskedSubmission = false
         if (pending) {
           if (!pending.payload) {
             setSubmitError(tr('workbench.pendingUnavailable'))
@@ -3861,23 +4344,68 @@ window.__ModuleLoader__.load({
             setSubmitError(tr('workbench.missingCredentials'))
             return
           }
+          if (maskActive && !maskSupported) {
+            setSubmitError(tr('workbench.maskModelUnsupported'))
+            return
+          }
           const submittedPrompt = prompt
           const submittedReferences = [...canvas.references]
+          const submittedForm = { ...form }
           submissionId = newWorkbenchSubmissionId()
+          let maskPayload = null
+          if (maskActive) {
+            if (!maskDraft || !maskMatchesFirst) {
+              setSubmitError(tr('workbench.maskRequired'))
+              return
+            }
+            if (!maskHasPaint) {
+              setSubmitError(tr('workbench.maskEmpty'))
+              return
+            }
+            const uploadToken = {}
+            maskUploadRef.current = uploadToken
+            setMaskSubmitting(true)
+            try {
+              const draft = maskDraft
+              const blob = await encodeWorkbenchMask(draft)
+              const data = await workbenchRequest('mask', requestSession, {
+                method: 'POST',
+                body: blob,
+                headers: { 'Content-Type': 'image/png' },
+              })
+              if (sessionRef.current !== requestSession) return
+              const uploaded = data.mask
+              if (!uploaded || !validWorkbenchAssetId(uploaded.assetId)
+                || uploaded.width !== draft.width || uploaded.height !== draft.height) {
+                const error = new Error('Invalid mask upload response')
+                error.invalidResponse = true
+                throw error
+              }
+              maskPayload = { referenceId: submittedReferences[0], assetId: uploaded.assetId }
+            } catch (error) {
+              if (sessionRef.current !== requestSession) return
+              setSubmitError(tr('workbench.maskUploadFailed', { message: workbenchErrorText(error, tr) }))
+              return
+            } finally {
+              if (maskUploadRef.current === uploadToken) maskUploadRef.current = null
+              if (sessionRef.current === requestSession) setMaskSubmitting(false)
+            }
+          }
           payload = {
             submissionId,
             prompt: submittedPrompt,
             count: countValue,
             references: submittedReferences,
           }
-          const model = form.model.trim()
+          if (maskPayload) payload.mask = maskPayload
+          const model = submittedForm.model.trim()
           if (model) payload.model = model
           for (const field of ['aspect', 'resolution', 'size', 'quality', 'background', 'outputFormat']) {
-            const value = form[field].trim()
+            const value = submittedForm[field].trim()
             if (value) payload[field] = value
           }
           const nextCanvas = {
-            ...canvas,
+            ...canvasStateRef.current,
             pendingJob: {
               jobId: submissionId,
               references: submittedReferences,
@@ -3894,6 +4422,7 @@ window.__ModuleLoader__.load({
             return
           }
           setCanvas(nextCanvas)
+          if (maskPayload) setMaskOpen(false)
         }
         const token = {}
         submitTokenRef.current = token
@@ -3949,6 +4478,15 @@ window.__ModuleLoader__.load({
         setUploading(false)
         setSubmitting(false)
         submitTokenRef.current = null
+        maskLoadTokenRef.current = null
+        maskStrokeRef.current = null
+        maskUploadRef.current = null
+        setMaskDraft(null)
+        setMaskOpen(false)
+        setMaskLoading(false)
+        setMaskError(null)
+        setMaskHasPaint(false)
+        setMaskSubmitting(false)
         setForm({
           model: '',
           aspect: '',
@@ -3973,6 +4511,14 @@ window.__ModuleLoader__.load({
         }, 160)
         return () => clearTimeout(timer)
       }, [sessionId, canvas])
+
+      useEffect(() => {
+        if (!maskOpen || !maskDraft || !maskCanvasRef.current) return
+        const element = maskCanvasRef.current
+        if (maskStrokeRef.current) return
+        paintWorkbenchMaskHistory(element, maskDraft)
+        setMaskHasPaint(workbenchMaskHasPaint(element))
+      }, [maskOpen, maskDraft?.strokes])
 
       useEffect(() => {
         const element = canvasRef.current
@@ -4251,6 +4797,109 @@ window.__ModuleLoader__.load({
         )
       }
 
+      function renderMaskEditor() {
+        const draft = maskDraft
+        if (!draft) return null
+        const locked = Boolean(pending) || maskSubmitting || submitting
+        const toolButton = (tool, label) => h('button', {
+          type: 'button',
+          className: `yiai-wb-button yiai-wb-maskTool${draft.tool === tool ? ' is-active' : ''}`,
+          'aria-pressed': draft.tool === tool,
+          disabled: locked,
+          onClick: () => setMaskTool(tool),
+        }, label)
+        return h('section', {
+          className: 'yiai-wb-maskPane',
+          'aria-label': tr('workbench.maskEditorTitle'),
+        },
+        h('div', { className: 'yiai-wb-maskHead' },
+          h('div', { className: 'yiai-wb-maskHeading' },
+            h('strong', null, tr('workbench.maskEditorTitle')),
+            h('span', { className: 'yiai-wb-maskDims' }, `${draft.width} × ${draft.height}`),
+          ),
+          h('button', {
+            type: 'button',
+            className: 'yiai-wb-button yiai-wb-button-primary',
+            onClick: () => {
+              if (maskStrokeRef.current) return
+              setMaskOpen(false)
+            },
+          }, tr('workbench.maskDone')),
+        ),
+        h('div', {
+          className: 'yiai-wb-maskTools',
+          role: 'toolbar',
+          'aria-label': tr('workbench.maskEditorTitle'),
+        },
+        toolButton('paint', tr('workbench.maskBrushTool')),
+        toolButton('erase', tr('workbench.maskEraserTool')),
+        h('label', { className: 'yiai-wb-maskBrush' },
+          h('span', null, tr('workbench.maskBrushSize', { size: draft.brush })),
+          h('input', {
+            type: 'range',
+            min: 1,
+            max: maskMaxBrush,
+            step: 1,
+            value: draft.brush,
+            disabled: locked,
+            'aria-label': tr('workbench.maskBrushLabel'),
+            onChange: (event) => setMaskBrush(event.target.value),
+          }),
+        ),
+        h('span', { className: 'yiai-wb-maskToolsSpacer' }),
+        h('button', {
+          type: 'button',
+          className: 'yiai-wb-button',
+          disabled: locked || (draft.strokes.length === 0 && draft.redo.length === 0),
+          onClick: undoMaskStroke,
+        }, tr('workbench.maskUndo')),
+        h('button', {
+          type: 'button',
+          className: 'yiai-wb-button',
+          disabled: locked || draft.redo.length === 0,
+          onClick: redoMaskStroke,
+        }, tr('workbench.maskRedo')),
+        h('button', {
+          type: 'button',
+          className: 'yiai-wb-button',
+          disabled: locked || draft.strokes.length === 0,
+          onClick: clearMaskMarks,
+        }, tr('workbench.maskClear')),
+        ),
+        h('div', { className: 'yiai-wb-maskViewport' },
+          h('div', { className: 'yiai-wb-maskStage' },
+            h('img', {
+              className: 'yiai-wb-maskImage',
+              src: workbenchRequestUrl('asset', sessionId, { id: draft.referenceId }),
+              alt: tr('workbench.assetAlt'),
+              draggable: false,
+              onError: () => setMaskError(tr('workbench.maskReadFailed')),
+            }),
+            h('canvas', {
+              ref: maskCanvasRef,
+              className: `yiai-wb-maskCanvas${draft.tool === 'erase' ? ' is-erase' : ''}`,
+              width: draft.width,
+              height: draft.height,
+              'aria-label': tr('workbench.maskEditorTitle'),
+              onPointerDown: handleMaskPointerDown,
+              onPointerMove: handleMaskPointerMove,
+              onPointerUp: finishMaskStroke,
+              onPointerCancel: finishMaskStroke,
+              onLostPointerCapture: finishMaskStroke,
+              onContextMenu: (event) => event.preventDefault(),
+            }),
+          ),
+        ),
+        h('div', { className: 'yiai-wb-maskFoot' },
+          h('p', { className: 'yiai-wb-hint' }, tr('workbench.maskHint')),
+          h('p', {
+            className: `yiai-wb-hint${maskHasPaint ? ' yiai-wb-maskReady' : ''}`,
+            role: 'status',
+          }, maskHasPaint ? tr('workbench.maskReady') : tr('workbench.maskNoMarks')),
+        ),
+        )
+      }
+
       function renderComposer() {
         const referenceRows = []
         canvas.references.forEach((assetId, index) => {
@@ -4314,14 +4963,16 @@ window.__ModuleLoader__.load({
           advancedFields.push(selectField('outputFormat', tr('workbench.outputFormat'), asArray(profile.outputFormatValues), form.outputFormat))
         }
         const showModelWarning = Boolean(config && config.modelError && config.hasBase && config.hasApiKey)
-        const pendingCanRetry = Boolean(pending?.payload) && !submitting && (Boolean(submitError) || Boolean(jobError))
-        const submitDisabled = submitting || (pending
+        const pendingCanRetry = Boolean(pending?.payload) && !submitting && !maskSubmitting
+          && (Boolean(submitError) || Boolean(jobError))
+        const submitDisabled = submitting || maskSubmitting || (pending
           ? !pendingCanRetry
           : !configReady
             || !prompt.trim()
             || !selectedModel
             || !countValid
-            || sizeConflict)
+            || sizeConflict
+            || (maskActive && (!maskSupported || !maskHasPaint)))
 
         return h(Fragment, null,
           h('div', { className: 'yiai-wb-panehead' },
@@ -4382,6 +5033,55 @@ window.__ModuleLoader__.load({
                   : h('span', { className: 'yiai-wb-hint' }, tr('workbench.referencesEmpty')),
               ),
               h('p', { className: 'yiai-wb-hint' }, tr('workbench.referencesHint')),
+              refCount > 0 && maskSupported
+                ? h('div', { className: 'yiai-wb-maskActions' },
+                  h('button', {
+                    type: 'button',
+                    className: 'yiai-wb-button',
+                    disabled: maskLoading || maskOpen || Boolean(pending) || submitting || maskSubmitting,
+                    onClick: () => { void openMaskEditor() },
+                  },
+                  maskLoading
+                    ? h(Fragment, null,
+                      h('span', { className: 'yiai-wb-spinner', 'aria-hidden': true }),
+                      tr('workbench.maskLoading'),
+                      )
+                    : maskOpen
+                      ? tr('workbench.maskEditing')
+                      : maskMatchesFirst && maskDraft
+                        ? tr('workbench.maskContinue')
+                        : tr('workbench.maskOpen'),
+                  ),
+                  maskDraft && maskMatchesFirst && !maskOpen
+                    ? h('button', {
+                      type: 'button',
+                      className: 'yiai-wb-button yiai-wb-button-subtle',
+                      disabled: maskLoading || maskSubmitting || submitting
+                        || (maskDraft.strokes.length === 0 && maskDraft.redo.length === 0),
+                      onClick: clearMaskMarks,
+                    }, tr('workbench.maskClear'))
+                    : null,
+                  )
+                : null,
+              maskError
+                ? h('p', { className: 'yiai-wb-error', role: 'alert' }, maskError)
+                : null,
+              refCount > 0 && config && !maskSupported && !maskActive
+                ? h('p', { className: 'yiai-wb-hint' }, tr('workbench.maskModelHint'))
+                : null,
+              maskActive
+                ? h('p', {
+                  className: maskSupported && maskHasPaint ? 'yiai-wb-hint yiai-wb-maskReady' : 'yiai-wb-error',
+                  role: maskSupported && maskHasPaint ? 'status' : 'alert',
+                }, tr(!maskSupported
+                  ? 'workbench.maskModelUnsupported'
+                  : maskHasPaint
+                    ? 'workbench.maskAttached'
+                    : 'workbench.maskEmpty'))
+                : null,
+              pending?.payload?.mask
+                ? h('p', { className: 'yiai-wb-hint' }, tr('workbench.maskPending'))
+                : null,
             ),
             ratioFields.length > 0
               ? h('div', { className: 'yiai-wb-row' }, ...ratioFields)
@@ -4433,7 +5133,7 @@ window.__ModuleLoader__.load({
               type: 'button',
               className: 'yiai-wb-button yiai-wb-button-primary yiai-wb-submit',
               disabled: submitDisabled,
-              'aria-busy': submitting || undefined,
+              'aria-busy': submitting || maskSubmitting || undefined,
               onClick: () => { void handleSubmit() },
             },
             submitting
@@ -4441,6 +5141,11 @@ window.__ModuleLoader__.load({
                 h('span', { className: 'yiai-wb-spinner', 'aria-hidden': true }),
                 tr('workbench.submitting'),
                 )
+              : maskSubmitting
+                ? h(Fragment, null,
+                  h('span', { className: 'yiai-wb-spinner', 'aria-hidden': true }),
+                  tr('workbench.maskPreparing'),
+                  )
               : pending
                 ? pendingCanRetry
                   ? tr('workbench.retrySame')
@@ -4533,7 +5238,9 @@ window.__ModuleLoader__.load({
                 : null,
             ),
           ),
-          h('section', {
+          maskOpen && maskDraft
+            ? renderMaskEditor()
+            : h('section', {
             ref: canvasRef,
             className: `yiai-wb-canvas${panning ? ' is-panning' : ''}`,
             style: canvasStyle,

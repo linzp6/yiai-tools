@@ -11,6 +11,7 @@ import { readLocalImage } from './images.mjs'
 import { resolveProfile } from './profiles.mjs'
 import { apiUrl, validateDownloadUrl } from './url.mjs'
 import { resolveFields } from './fields.mjs'
+import { readImageDimensions, readMaskImage } from './mask.mjs'
 import { CliError, truncate } from './util.mjs'
 
 function normalizePrompt(value, label = 'prompt') {
@@ -88,6 +89,36 @@ export async function createPlan(input, { defaultModel, cwd = process.cwd() } = 
   }
 
   const references = edit ? await readReferenceImages(images, profile, cwd) : []
+  let mask = null
+  if (input.mask !== undefined && input.mask !== null) {
+    if (!edit || references.length === 0) {
+      throw new CliError('--mask 只能与 --edit 和至少一张 --image 一起使用。', { code: 'invalid_mask' })
+    }
+    if (profile.definition.supports_mask !== true) {
+      throw new CliError(
+        `档位 ${profile.id} 不支持局部遮罩。请使用明确支持 mask 的 GPT Image 或 Grok Imagine 模型。`,
+        { code: 'mask_unsupported_profile' },
+      )
+    }
+    if (references[0].kind !== 'local') {
+      throw new CliError('使用 --mask 时第一张 --image 必须是本地文件，以便核对遮罩尺寸。', {
+        code: 'invalid_mask_source',
+      })
+    }
+    let sourceSize
+    try {
+      sourceSize = readImageDimensions(references[0].data)
+    } catch (error) {
+      throw new CliError(`无法读取第一张参考图的尺寸，不能应用遮罩：${error.message}`, {
+        code: 'invalid_mask_source',
+      })
+    }
+    mask = await readMaskImage(input.mask, {
+      cwd,
+      expectedWidth: sourceSize.width,
+      expectedHeight: sourceSize.height,
+    })
+  }
   const { fields, aspect, resolution } = resolveFields(profile, input)
 
   const batchPrompts = Array.isArray(input.batchPrompts) ? input.batchPrompts : null
@@ -138,6 +169,7 @@ export async function createPlan(input, { defaultModel, cwd = process.cwd() } = 
     aspect,
     resolution,
     references,
+    mask,
     requestMode: references.length === 0
       ? 'json'
       : references.every((reference) => reference.kind === 'local')
@@ -174,6 +206,13 @@ function requestJson(plan, item, { redactDataUrls = false } = {}) {
       }
     })
   }
+  if (plan.mask) {
+    body.mask = {
+      image_url: redactDataUrls
+        ? `<data:${plan.mask.mime};base64,${plan.mask.size} bytes 已省略>`
+        : localDataUrl(plan.mask),
+    }
+  }
   return body
 }
 
@@ -196,6 +235,15 @@ function buildMultipart(plan, item) {
       'utf8',
     ))
     chunks.push(reference.data)
+    chunks.push(Buffer.from('\r\n', 'utf8'))
+  }
+  if (plan.mask) {
+    const filename = escapeHeaderValue(path.basename(plan.mask.filename))
+    chunks.push(Buffer.from(
+      `--${boundary}\r\nContent-Disposition: form-data; name="mask"; filename="${filename}"\r\nContent-Type: ${plan.mask.mime}\r\n\r\n`,
+      'utf8',
+    ))
+    chunks.push(plan.mask.data)
     chunks.push(Buffer.from('\r\n', 'utf8'))
   }
   chunks.push(Buffer.from(`--${boundary}--\r\n`, 'utf8'))
@@ -235,6 +283,9 @@ export function previewRequest(plan, item, { base, maxPromptLength = 4000 } = {}
   if (plan.aspect) lines.push(`Aspect: ${plan.aspect}`)
   if (plan.resolution) lines.push(`Resolution: ${plan.resolution}`)
   if (plan.referenceCount) lines.push(`Images: ${plan.referenceCount} 张参考图`)
+  if (plan.mask) {
+    lines.push(`Mask: ${plan.mask.width}x${plan.mask.height} RGBA PNG（透明区域可修改；仅对应第一张参考图）`)
+  }
   if (plan.requestMode === 'multipart') {
     lines.push('Body: multipart/form-data')
     lines.push('Fields:')
@@ -243,6 +294,9 @@ export function previewRequest(plan, item, { base, maxPromptLength = 4000 } = {}
     for (const [name, value] of Object.entries(plan.fields)) lines.push(`  ${name}=${value}`)
     for (const reference of plan.references) {
       lines.push(`  image=<${reference.filename}, ${reference.mime}, ${reference.size} bytes>`)
+    }
+    if (plan.mask) {
+      lines.push(`  mask=<${plan.mask.filename}, ${plan.mask.mime}, ${plan.mask.size} bytes>`)
     }
   } else {
     const body = requestJson(plan, item, { redactDataUrls: true })

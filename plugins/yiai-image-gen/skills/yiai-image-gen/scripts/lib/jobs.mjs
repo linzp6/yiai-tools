@@ -75,6 +75,7 @@ export function createJobRecord({ jobId, plan, itemCount, now = new Date() }) {
       background: plan.fields.background || null,
       output_format: plan.fields.output_format || null,
       reference_count: plan.referenceCount,
+      has_mask: Boolean(plan.mask),
       request_mode: plan.requestMode,
     },
     items: Array.from({ length: itemCount }, (_, index) => ({
@@ -211,6 +212,7 @@ export function formatJobStatus(record, { filePath } = {}) {
     `Task record: ${filePath || '(未知路径)'}`,
     `Model: ${record.model}  Profile: ${record.profile}`,
     `Endpoint: /v1/${record.endpoint}`,
+    record.request?.has_mask ? 'Mask: 是（仅作用于第一张参考图）' : null,
     record.request?.size ? `Size: ${record.request.size}` : null,
     `Items: ${record.items.length}`,
     `Summary: ${summarizeJob(record)}`,

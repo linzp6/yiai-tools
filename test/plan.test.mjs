@@ -4,7 +4,13 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { MAX_LOCAL_IMAGE_BYTES } from '../plugins/yiai-image-gen/skills/yiai-image-gen/scripts/lib/constants.mjs'
 import { buildRequest, createPlan, previewRequest } from '../plugins/yiai-image-gen/skills/yiai-image-gen/scripts/lib/plan.mjs'
-import { makeTempDir, PNG_BYTES, removeTempDir } from './helpers.mjs'
+import {
+  encodePngRgba,
+  makeMaskPng,
+  makeTempDir,
+  PNG_BYTES,
+  removeTempDir,
+} from './helpers.mjs'
 
 const DEFAULTS = { defaultModel: 'gpt-image-2' }
 
@@ -293,6 +299,108 @@ test('request previews never include the Authorization value or raw local image 
     const jsonPreview = previewRequest(remote, remote.items[0], { base: null })
     assert.match(jsonPreview, /<YIAI_BASE_URL>\/v1\/images\/edits/)
     assert.match(jsonPreview, /https:\/\/example\.com\/a\.png/)
+  } finally {
+    await removeTempDir(root)
+  }
+})
+
+test('masked edits send the RGBA mask for the first reference with an explicit supported profile', async () => {
+  const root = await makeTempDir()
+  try {
+    const sourcePath = path.join(root, 'source.png')
+    const maskPath = path.join(root, 'region.png')
+    const source = encodePngRgba(4, 3, Buffer.alloc(4 * 3 * 4, 255))
+    const mask = makeMaskPng(4, 3, [[1, 1], [2, 1], [1, 2]])
+    await fs.writeFile(sourcePath, source)
+    await fs.writeFile(maskPath, mask)
+    const plan = await createPlan({
+      prompt: '把标记区域改成蓝色',
+      edit: true,
+      images: [sourcePath],
+      mask: maskPath,
+    }, { ...DEFAULTS, cwd: root })
+    assert.equal(plan.mask.width, 4)
+    assert.equal(plan.mask.height, 3)
+    assert.equal(plan.profileId, 'gpt-image')
+
+    const request = buildRequest(plan, plan.items[0])
+    assert.match(request.headers['Content-Type'], /^multipart\/form-data; boundary=/)
+    const body = request.body
+    const maskPart = body.indexOf(Buffer.from('name="mask"; filename="region.png"'))
+    const imagePart = body.indexOf(Buffer.from('name="image"; filename="source.png"'))
+    assert.ok(maskPart > imagePart && imagePart >= 0)
+    assert.ok(body.indexOf(mask) >= 0, 'multipart body must include the exact RGBA mask bytes')
+    assert.match(body.toString('latin1'), /Content-Type: image\/png\r\n\r\n/)
+
+    const preview = previewRequest(plan, plan.items[0], { base: null })
+    assert.match(preview, /Mask: 4x3 RGBA PNG/)
+    assert.match(preview, /mask=<region\.png, image\/png/)
+    assert.equal(preview.includes(mask.toString('base64')), false)
+
+    const grok = await createPlan({
+      model: 'grok-imagine-image',
+      prompt: 'change the marked area',
+      edit: true,
+      images: [sourcePath],
+      mask: maskPath,
+    }, { ...DEFAULTS, cwd: root })
+    assert.equal(grok.profileId, 'grok')
+    assert.equal(grok.mask.width, 4)
+  } finally {
+    await removeTempDir(root)
+  }
+})
+
+test('masked JSON edits encode the mask as a data URL while previews redact it', async () => {
+  const root = await makeTempDir()
+  try {
+    const sourcePath = path.join(root, 'source.png')
+    const maskPath = path.join(root, 'region.png')
+    await fs.writeFile(sourcePath, encodePngRgba(4, 3, Buffer.alloc(4 * 3 * 4, 255)))
+    const mask = makeMaskPng(4, 3, [[0, 0]])
+    await fs.writeFile(maskPath, mask)
+    const plan = await createPlan({
+      prompt: 'edit only the marked dot',
+      edit: true,
+      images: [sourcePath, 'https://example.com/style.png'],
+      mask: maskPath,
+    }, { ...DEFAULTS, cwd: root })
+    assert.equal(plan.requestMode, 'json-edits')
+    const request = buildRequest(plan, plan.items[0])
+    const body = JSON.parse(request.body.toString('utf8'))
+    assert.equal(body.images.length, 2)
+    assert.equal(body.mask.image_url, `data:image/png;base64,${mask.toString('base64')}`)
+    const preview = previewRequest(plan, plan.items[0])
+    assert.equal(preview.includes(mask.toString('base64')), false)
+    assert.match(preview, /"mask"[\s\S]*<data:image\/png;base64,\d+ bytes 已省略>/)
+  } finally {
+    await removeTempDir(root)
+  }
+})
+
+test('masked edits reject unsupported profiles, non-local first references and size mismatches', async () => {
+  const root = await makeTempDir()
+  try {
+    const sourcePath = path.join(root, 'source.png')
+    const maskPath = path.join(root, 'region.png')
+    await fs.writeFile(sourcePath, encodePngRgba(4, 3, Buffer.alloc(4 * 3 * 4, 255)))
+    await fs.writeFile(maskPath, makeMaskPng(5, 3, [[1, 1]]))
+    await assert.rejects(
+      createPlan({ prompt: 'x', mask: maskPath }, { ...DEFAULTS, cwd: root }),
+      (error) => error.code === 'invalid_mask',
+    )
+    await assert.rejects(
+      createPlan({ prompt: 'x', edit: true, images: [sourcePath], mask: maskPath, model: 'gemini-3-pro-image' }, { ...DEFAULTS, cwd: root }),
+      (error) => error.code === 'mask_unsupported_profile',
+    )
+    await assert.rejects(
+      createPlan({ prompt: 'x', edit: true, images: ['https://example.com/source.png'], mask: maskPath }, { ...DEFAULTS, cwd: root }),
+      (error) => error.code === 'invalid_mask_source',
+    )
+    await assert.rejects(
+      createPlan({ prompt: 'x', edit: true, images: [sourcePath], mask: maskPath }, { ...DEFAULTS, cwd: root }),
+      (error) => error.code === 'mask_dimensions_mismatch',
+    )
   } finally {
     await removeTempDir(root)
   }
