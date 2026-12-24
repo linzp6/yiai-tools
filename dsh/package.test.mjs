@@ -230,27 +230,178 @@ test('the DSH workbench paints real masks and persists them before a paid submis
   assert.match(client, /tr\(!maskSupported\s+\? 'workbench\.maskModelUnsupported'\s+: maskHasPaint\s+\? 'workbench\.maskAttached'\s+: 'workbench\.maskEmpty'\)/)
 })
 
-test('the DSH workbench supports a resizable multi-row library and direct image downloads', async () => {
+test('the DSH workbench reflows a resizable library and saves images without a native download', async () => {
   const client = await fs.readFile(path.join(ROOT, 'dsh/client.js'), 'utf8')
   const workbenchApi = await fs.readFile(path.join(ROOT, 'dsh/workbench-api.mjs'), 'utf8')
   assert.match(client, /const WORKBENCH_LIBRARY_DEFAULT_WIDTH = 320/)
   assert.match(client, /function workbenchDownloadName\(assetId, mime\)/)
-  assert.match(client, /\.yiai-wb-libraryRows \{\s+display: grid;\s+grid-auto-flow: column;\s+grid-template-rows: repeat\(2, max-content\);\s+grid-auto-columns: 144px;/)
-  assert.match(client, /onPointerDown: startLibraryDrag/)
-  assert.match(client, /element\.scrollLeft = drag\.startScrollLeft - dx/)
+  assert.match(client, /\.yiai-wb-libraryRows \{\s+display: grid;\s+grid-template-columns: repeat\(auto-fill, minmax\(112px, 1fr\)\);\s+align-content: start;/)
+  assert.doesNotMatch(client, /grid-auto-flow: column/)
+  assert.doesNotMatch(client, /grid-auto-columns: 144px/)
+  assert.doesNotMatch(client, /grid-template-rows: repeat\(2/)
+  assert.doesNotMatch(client, /startLibraryDrag|libraryScrollRef/)
   assert.match(client, /onPointerDown: startLibraryResize/)
   assert.match(client, /setLibraryWidth\(clampWorkbenchLibraryWidth\(resize\.startWidth \+ event\.clientX - resize\.startX\)\)/)
   assert.match(client, /role: 'separator'/)
   assert.match(client, /'aria-valuenow': libraryWidth/)
+  assert.match(client, /if \(typeof window\.showSaveFilePicker !== 'function'\) return/)
+  assert.match(client, /handle = await window\.showSaveFilePicker\(\{/)
+  assert.match(client, /const writable = await handle\.createWritable\(\)/)
+  assert.match(client, /await writable\.write\(await response\.blob\(\)\)/)
+  assert.match(client, /await writable\.close\(\)/)
+  assert.match(client, /kind: 'success',\s+text: tr\('workbench\.downloadSaved'/)
+  assert.match(client, /kind: 'error',\s+text: tr\('workbench\.downloadSaveFailed'/)
   const libraryItem = client.slice(client.indexOf('function renderLibraryItem('), client.indexOf('function renderCanvasNode('))
   assert.match(libraryItem, /href: workbenchDownloadUrl\(sessionId, item\.id\)/)
   assert.match(libraryItem, /download: workbenchDownloadName\(item\.id, item\.mime\)/)
+  assert.match(libraryItem, /onClick: \(event\) => \{ void saveWorkbenchAsset\(event, item\.id, item\.mime\) \}/)
   const canvasNode = client.slice(client.indexOf('function renderCanvasNode('), client.indexOf('function renderJobCard('))
   assert.match(canvasNode, /href: workbenchDownloadUrl\(sessionId, node\.assetId\)/)
   assert.match(canvasNode, /download: workbenchDownloadName\(node\.assetId, node\.mime\)/)
   assert.match(canvasNode, /onPointerDown: stopCanvasPointer/)
+  assert.match(canvasNode, /onClick: \(event\) => \{ void saveWorkbenchAsset\(event, node\.assetId, node\.mime\) \}/)
   assert.match(workbenchApi, /function assetDownloadName\(entry\)/)
   assert.match(workbenchApi, /headers\['Content-Disposition'\] = `attachment; filename="\$\{assetDownloadName\(entry\)\}"`/)
+})
+
+test('image downloads save through the picker and stay native only as a fallback', async () => {
+  const client = await fs.readFile(path.join(ROOT, 'dsh/client.js'), 'utf8')
+  const marker = 'async function saveWorkbenchAsset(event, assetId, mime) {'
+  const start = client.indexOf(marker)
+  const end = client.indexOf('\n      function renderLibraryItem(item) {', start)
+  assert.ok(start >= 0 && end > start, 'saveWorkbenchAsset must remain testable in isolation')
+  const saveWorkbenchAsset = new Function(
+    'window', 'fetch', 'tr', 'workbenchDownloadUrl', 'workbenchDownloadName',
+    'WORKBENCH_DOWNLOAD_EXTENSIONS', 'workbenchErrorText', 'sessionId',
+    'downloadBusyRef', 'setDownloadNotice',
+    `${client.slice(start, end)}\nreturn saveWorkbenchAsset`,
+  )
+  const assetId = `${'f535c2ac43cd'}${'0'.repeat(52)}`
+  const bytes = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3])
+  const downloads = []
+  const pickerCalls = []
+  const writes = []
+  const notices = []
+  const downloadExtensions = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif' }
+  let closed = false
+  let aborted = false
+  let pickerError = null
+  const handle = {
+    name: 'saved-here.png',
+    async createWritable() {
+      return {
+        async write(value) {
+          writes.push(new Uint8Array(await value.arrayBuffer()))
+        },
+        async close() {
+          closed = true
+        },
+        async abort() {
+          aborted = true
+        },
+      }
+    },
+  }
+  const windowStub = {
+    async showSaveFilePicker(options) {
+      pickerCalls.push(options)
+      if (pickerError) throw pickerError
+      return handle
+    },
+  }
+  const fetchStub = async (url) => {
+    downloads.push(url)
+    return new Response(bytes, { status: 200, headers: { 'content-type': 'image/png' } })
+  }
+  const tr = (key, values = {}) => `${key}:${JSON.stringify(values)}`
+  const makeRun = (withPicker = true) => {
+    const downloadBusyRef = { current: false }
+    const run = saveWorkbenchAsset(
+      withPicker ? windowStub : {},
+      fetchStub,
+      tr,
+      (session, asset) => `/yiai-tools/workbench?action=asset&sessionId=${session}&id=${asset}&download=1`,
+      (id, mime) => `yiai-image-${id.slice(0, 12)}.${downloadExtensions[mime] || 'img'}`,
+      downloadExtensions,
+      (error, translate) => error.invalidResponse
+        ? translate('workbench.invalidResponse')
+        : error.network
+          ? translate('workbench.networkFailed', { message: error.message })
+          : error.message,
+      'session-1',
+      downloadBusyRef,
+      (notice) => notices.push(notice),
+    )
+    return { run, downloadBusyRef }
+  }
+  const makeClick = (extra = {}) => ({
+    button: 0,
+    metaKey: false,
+    ctrlKey: false,
+    shiftKey: false,
+    altKey: false,
+    defaultPrevented: false,
+    stopped: false,
+    preventDefault() { this.defaultPrevented = true },
+    stopPropagation() { this.stopped = true },
+    ...extra,
+  })
+  const { run, downloadBusyRef } = makeRun()
+
+  const click = makeClick()
+  await run(click, assetId, 'image/png')
+  assert.equal(click.defaultPrevented, true)
+  assert.equal(click.stopped, true)
+  assert.equal(downloadBusyRef.current, false)
+  assert.equal(pickerCalls.length, 1)
+  assert.equal(pickerCalls[0].suggestedName, 'yiai-image-f535c2ac43cd.png')
+  assert.deepEqual(pickerCalls[0].types[0].accept, { 'image/png': ['.png'] })
+  assert.deepEqual(downloads, [`/yiai-tools/workbench?action=asset&sessionId=session-1&id=${assetId}&download=1`])
+  assert.deepEqual(writes, [bytes])
+  assert.equal(closed, true)
+  assert.equal(aborted, false)
+  assert.equal(notices.length, 1)
+  assert.equal(notices[0].kind, 'success')
+  assert.match(notices[0].text, /saved-here\.png/)
+
+  // Cancelling the chooser must not fall back to a browser download.
+  const cancelled = makeRun()
+  pickerError = Object.assign(new Error('cancelled'), { name: 'AbortError' })
+  const cancelledClick = makeClick()
+  await cancelled.run(cancelledClick, assetId, 'image/png')
+  assert.equal(cancelledClick.defaultPrevented, true)
+  assert.equal(cancelled.downloadBusyRef.current, false)
+  pickerError = null
+
+  // A failing write aborts its stream and reports an error, never success.
+  const originalCreateWritable = handle.createWritable
+  handle.createWritable = async () => ({
+    async write() { throw new Error('disk full') },
+    async close() {},
+    async abort() { aborted = true },
+  })
+  const failed = makeRun()
+  await failed.run(makeClick(), assetId, 'image/png')
+  assert.equal(aborted, true)
+  assert.equal(failed.downloadBusyRef.current, false)
+  assert.equal(notices.at(-1).kind, 'error')
+  assert.match(notices.at(-1).text, /disk full/)
+  handle.createWritable = originalCreateWritable
+
+  // Browsers without this API keep the anchor's ordinary download behavior.
+  const fallback = makeRun(false)
+  const fallbackClick = makeClick()
+  await fallback.run(fallbackClick, assetId, 'image/png')
+  assert.equal(fallbackClick.defaultPrevented, false)
+  assert.equal(fallbackClick.stopped, false)
+  assert.equal(fallback.downloadBusyRef.current, false)
+
+  // Modified clicks use the same save path instead of the desktop's native download.
+  const modified = makeRun()
+  const modifiedClick = makeClick({ ctrlKey: true })
+  await modified.run(modifiedClick, assetId, 'image/png')
+  assert.equal(modifiedClick.defaultPrevented, true)
+  assert.equal(modifiedClick.stopped, true)
 })
 
 test('the icon is a small square PNG and metadata is present in both locales', async () => {

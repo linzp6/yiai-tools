@@ -129,10 +129,11 @@ window.__ModuleLoader__.load({
       'workbench.libraryTruncated': '仅显示最近 {count} 张',
       'workbench.libraryEmpty': '还没有可读取的生成图片。可以在右侧生成，结果会保存到当前工作区的 yiai-image-gen 目录。',
       'workbench.libraryLoadFailed': '读取图库失败：{message}',
-      'workbench.libraryDragHint': '左右拖动浏览更多图片',
       'workbench.resizeLibrary': '调整最近生成区域的宽度',
       'workbench.download': '下载',
       'workbench.downloadImage': '下载图片',
+      'workbench.downloadSaved': '图片已保存：{name}',
+      'workbench.downloadSaveFailed': '保存图片失败：{message}',
       'workbench.addToCanvas': '加入画布',
       'workbench.addAsReference': '作参考',
       'workbench.alreadyOnCanvas': '已在画布',
@@ -380,10 +381,11 @@ window.__ModuleLoader__.load({
       'workbench.libraryTruncated': 'Showing the newest {count} images',
       'workbench.libraryEmpty': 'No readable generated images yet. Images generated here are saved to yiai-image-gen in this workspace.',
       'workbench.libraryLoadFailed': 'Failed to load the library: {message}',
-      'workbench.libraryDragHint': 'Drag left or right to browse more images',
       'workbench.resizeLibrary': 'Resize the recent generations area',
       'workbench.download': 'Download',
       'workbench.downloadImage': 'Download image',
+      'workbench.downloadSaved': 'Image saved: {name}',
+      'workbench.downloadSaveFailed': 'Could not save the image: {message}',
       'workbench.addToCanvas': 'Add to canvas',
       'workbench.addAsReference': 'Use as reference',
       'workbench.alreadyOnCanvas': 'On canvas',
@@ -965,18 +967,10 @@ window.__ModuleLoader__.load({
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  cursor: grab;
-  touch-action: pan-y;
-  user-select: none;
-}
-.yiai-wb-libraryList.is-dragging {
-  cursor: grabbing;
 }
 .yiai-wb-libraryRows {
   display: grid;
-  grid-auto-flow: column;
-  grid-template-rows: repeat(2, max-content);
-  grid-auto-columns: 144px;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
   align-content: start;
   gap: 8px;
 }
@@ -986,6 +980,7 @@ window.__ModuleLoader__.load({
 .yiai-wb-lib-item {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   gap: 6px;
   padding: 6px;
   border: 1px solid var(--dsw-alias-border-l1);
@@ -1058,7 +1053,7 @@ window.__ModuleLoader__.load({
 }
 .yiai-wb-lib-actions {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(56px, 1fr));
   gap: 5px;
 }
 .yiai-wb .yiai-wb-lib-actions .yiai-wb-button {
@@ -1294,6 +1289,11 @@ window.__ModuleLoader__.load({
   display: block;
   max-width: 430px;
   color: var(--dsw-alias-state-error-primary);
+}
+.yiai-wb-toolbar-success {
+  display: block;
+  max-width: 430px;
+  color: var(--dsw-alias-state-success-primary);
 }
 .yiai-wb-canvas-empty {
   position: absolute;
@@ -3782,7 +3782,6 @@ window.__ModuleLoader__.load({
       const [libraryTotal, setLibraryTotal] = useState(0)
       const [libraryTruncated, setLibraryTruncated] = useState(false)
       const [libraryWidth, setLibraryWidth] = useState(loadWorkbenchLibraryWidth)
-      const [libraryDragging, setLibraryDragging] = useState(false)
       const [resizingLibrary, setResizingLibrary] = useState(false)
       const [limits, setLimits] = useState(WORKBENCH_DEFAULT_LIMITS)
       const [libraryLoading, setLibraryLoading] = useState(true)
@@ -3807,6 +3806,7 @@ window.__ModuleLoader__.load({
       const [actionError, setActionError] = useState(null)
       const [uploadError, setUploadError] = useState(null)
       const [uploading, setUploading] = useState(false)
+      const [downloadNotice, setDownloadNotice] = useState(null)
       const [submitError, setSubmitError] = useState(null)
       const [submitting, setSubmitting] = useState(false)
       const [job, setJob] = useState(null)
@@ -3821,8 +3821,7 @@ window.__ModuleLoader__.load({
       const [maskSubmitting, setMaskSubmitting] = useState(false)
       const canvasRef = useRef(null)
       const dragRef = useRef(null)
-      const libraryScrollRef = useRef(null)
-      const libraryDragRef = useRef(null)
+      const downloadBusyRef = useRef(false)
       const libraryResizeRef = useRef(null)
       const libraryWidthRef = useRef(libraryWidth)
       const maskCanvasRef = useRef(null)
@@ -3962,56 +3961,6 @@ window.__ModuleLoader__.load({
         const value = clampWorkbenchLibraryWidth(next)
         setLibraryWidth(value)
         saveWorkbenchLibraryWidth(value)
-      }
-
-      function startLibraryDrag(event) {
-        if (event.button !== 0 || libraryDragRef.current) return
-        const target = event.target
-        if (target && typeof target.closest === 'function'
-          && target.closest('a, button, input, select, textarea')) return
-        const element = libraryScrollRef.current
-        if (!element || element.scrollWidth <= element.clientWidth + 1) return
-        const capture = element
-        libraryDragRef.current = {
-          pointerId: event.pointerId,
-          startX: event.clientX,
-          startScrollLeft: element.scrollLeft,
-          moved: false,
-          capture,
-        }
-        try {
-          capture.setPointerCapture?.(event.pointerId)
-        } catch {
-          // Pointer capture is optional; dragging still works inside the list.
-        }
-      }
-
-      function moveLibraryDrag(event) {
-        const drag = libraryDragRef.current
-        if (!drag || drag.pointerId !== event.pointerId) return
-        const dx = event.clientX - drag.startX
-        if (!drag.moved && Math.abs(dx) <= 3) return
-        if (!drag.moved) {
-          drag.moved = true
-          setLibraryDragging(true)
-        }
-        event.preventDefault()
-        const element = libraryScrollRef.current
-        if (element) element.scrollLeft = drag.startScrollLeft - dx
-      }
-
-      function endLibraryDrag(event) {
-        const drag = libraryDragRef.current
-        if (!drag || drag.pointerId !== event.pointerId) return
-        libraryDragRef.current = null
-        try {
-          if (drag.capture?.hasPointerCapture?.(event.pointerId)) {
-            drag.capture.releasePointerCapture(event.pointerId)
-          }
-        } catch {
-          // Ignore a capture that was already released.
-        }
-        if (drag.moved) setLibraryDragging(false)
       }
 
       async function loadConfigData() {
@@ -4716,6 +4665,7 @@ window.__ModuleLoader__.load({
         setBroken(new Set())
         setActionError(null)
         setUploadError(null)
+        setDownloadNotice(null)
         setSubmitError(null)
         setJob(null)
         setJobError(null)
@@ -4728,11 +4678,8 @@ window.__ModuleLoader__.load({
         setConfigLoading(true)
         setRefreshing(false)
         setLibraryLoading(true)
-        libraryDragRef.current = null
         libraryResizeRef.current = null
-        setLibraryDragging(false)
         setResizingLibrary(false)
-        if (libraryScrollRef.current) libraryScrollRef.current.scrollLeft = 0
         setUploading(false)
         setSubmitting(false)
         submitTokenRef.current = null
@@ -4889,6 +4836,84 @@ window.__ModuleLoader__.load({
         )
       }
 
+      async function saveWorkbenchAsset(event, assetId, mime) {
+        if (typeof window.showSaveFilePicker !== 'function') return
+        // Desktop downloads are intercepted by the host and receive a legacy
+        // "Session log saved" toast. Write through a picker instead; plain
+        // browsers without this API keep the anchor's normal download.
+        event.preventDefault()
+        event.stopPropagation()
+        if (downloadBusyRef.current) return
+        downloadBusyRef.current = true
+        const suggestedName = workbenchDownloadName(assetId, mime)
+        try {
+          let handle
+          try {
+            const extension = WORKBENCH_DOWNLOAD_EXTENSIONS[mime]
+            handle = await window.showSaveFilePicker({
+              suggestedName,
+              types: extension ? [{
+                description: tr('workbench.downloadImage'),
+                accept: { [mime]: [`.${extension}`] },
+              }] : undefined,
+            })
+          } catch (error) {
+            if (error?.name === 'AbortError') return
+            throw error
+          }
+          let response
+          try {
+            response = await fetch(workbenchDownloadUrl(sessionId, assetId), { cache: 'no-store' })
+          } catch (error) {
+            if (error?.name === 'AbortError') throw error
+            const networkError = new Error(error?.message || String(error))
+            networkError.network = true
+            throw networkError
+          }
+          if (!response.ok) {
+            let data = null
+            try {
+              data = await response.json()
+            } catch {
+              data = null
+            }
+            const error = new Error((data && typeof data.error === 'string' && data.error) || `HTTP ${response.status}`)
+            error.status = response.status
+            error.code = data?.code
+            throw error
+          }
+          const contentType = (response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase()
+          if (!contentType.startsWith('image/')) {
+            const error = new Error(tr('workbench.invalidResponse'))
+            error.invalidResponse = true
+            throw error
+          }
+          const writable = await handle.createWritable()
+          try {
+            await writable.write(await response.blob())
+            await writable.close()
+          } catch (error) {
+            try {
+              await writable.abort()
+            } catch {
+              // Ignore an already-closed stream while reporting the original failure.
+            }
+            throw error
+          }
+          setDownloadNotice({
+            kind: 'success',
+            text: tr('workbench.downloadSaved', { name: handle.name || suggestedName }),
+          })
+        } catch (error) {
+          setDownloadNotice({
+            kind: 'error',
+            text: tr('workbench.downloadSaveFailed', { message: workbenchErrorText(error, tr) }),
+          })
+        } finally {
+          downloadBusyRef.current = false
+        }
+      }
+
       function renderLibraryItem(item) {
         const onCanvas = canvas.nodes.some((node) => node.assetId === item.id)
         const thumbnail = broken.has(item.id)
@@ -4912,6 +4937,7 @@ window.__ModuleLoader__.load({
                 draggable: false,
                 title: tr('workbench.downloadImage'),
                 'aria-label': tr('workbench.downloadImage'),
+                onClick: (event) => { void saveWorkbenchAsset(event, item.id, item.mime) },
               }, tr('workbench.download')),
           ),
           h('div', { className: 'yiai-wb-lib-meta' },
@@ -4976,6 +5002,7 @@ window.__ModuleLoader__.load({
               'aria-label': tr('workbench.downloadImage'),
               onPointerDown: stopCanvasPointer,
               onKeyDown: (event) => event.stopPropagation(),
+              onClick: (event) => { void saveWorkbenchAsset(event, node.assetId, node.mime) },
             }, tr('workbench.download')),
         ),
         )
@@ -5485,14 +5512,7 @@ window.__ModuleLoader__.load({
               ),
             ),
             h('div', {
-              ref: libraryScrollRef,
-              className: `yiai-wb-libraryList${libraryDragging ? ' is-dragging' : ''}`,
-              title: tr('workbench.libraryDragHint'),
-              onPointerDown: startLibraryDrag,
-              onPointerMove: moveLibraryDrag,
-              onPointerUp: endLibraryDrag,
-              onPointerCancel: endLibraryDrag,
-              onLostPointerCapture: endLibraryDrag,
+              className: 'yiai-wb-libraryList',
             },
               libraryError
                 ? h('p', { className: 'yiai-wb-error', role: 'alert' }, libraryError)
@@ -5598,6 +5618,12 @@ window.__ModuleLoader__.load({
               : h('div', { className: 'yiai-wb-toolbar yiai-wb-toolbar-hint' }, tr('workbench.canvasHint')),
             actionError
               ? h('div', { className: 'yiai-wb-toolbar yiai-wb-toolbar-error', role: 'alert' }, actionError)
+              : null,
+            downloadNotice
+              ? h('div', {
+                className: `yiai-wb-toolbar ${downloadNotice.kind === 'error' ? 'yiai-wb-toolbar-error' : 'yiai-wb-toolbar-success'}`,
+                role: downloadNotice.kind === 'error' ? 'alert' : 'status',
+              }, downloadNotice.text)
               : null,
           ),
           h('div', { className: 'yiai-wb-zoombar', onPointerDown: stopCanvasPointer },
