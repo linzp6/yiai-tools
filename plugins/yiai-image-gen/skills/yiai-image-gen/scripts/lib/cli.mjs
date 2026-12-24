@@ -550,7 +550,9 @@ async function handleRetryDownload(ctx, filePath) {
   }
   let saved
   try {
-    saved = await writeImageFile(pending.outputDir, pending.basename, downloaded.buffer)
+    saved = await writeImageFile(pending.outputDir, pending.basename, downloaded.buffer, {
+      preserveTransparency: pending.preserveTransparency,
+    })
   } catch (error) {
     ctx.io.err(`无法保存图片：${truncate(error.message, 400)}`)
     ctx.io.err(`待下载记录仍保留：${pending.path}`)

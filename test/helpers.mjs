@@ -41,8 +41,30 @@ function pngChunk(type, data) {
   return Buffer.concat([length, name, data, checksum])
 }
 
+function filterRow(row, previous, bytesPerPixel, type) {
+  const out = Buffer.alloc(row.length)
+  for (let x = 0; x < row.length; x += 1) {
+    const left = x >= bytesPerPixel ? row[x - bytesPerPixel] : 0
+    const up = previous ? previous[x] : 0
+    const upLeft = previous && x >= bytesPerPixel ? previous[x - bytesPerPixel] : 0
+    let prediction = 0
+    if (type === 1) prediction = left
+    else if (type === 2) prediction = up
+    else if (type === 3) prediction = (left + up) >>> 1
+    else if (type === 4) {
+      const estimate = left + up - upLeft
+      const a = Math.abs(estimate - left)
+      const b = Math.abs(estimate - up)
+      const c = Math.abs(estimate - upLeft)
+      prediction = a <= b && a <= c ? left : (b <= c ? up : upLeft)
+    }
+    out[x] = (row[x] - prediction) & 0xff
+  }
+  return out
+}
+
 /** Build a real 8-bit RGBA PNG for local mask and request tests. */
-export function encodePngRgba(width, height, pixels) {
+export function encodePngRgba(width, height, pixels, { filters = [0] } = {}) {
   if (pixels.length !== width * height * 4) throw new Error('RGBA buffer does not match dimensions')
   const header = Buffer.alloc(13)
   header.writeUInt32BE(width, 0)
@@ -51,7 +73,10 @@ export function encodePngRgba(width, height, pixels) {
   header[9] = 6
   const rows = []
   for (let y = 0; y < height; y += 1) {
-    rows.push(Buffer.from([0]), pixels.subarray(y * width * 4, (y + 1) * width * 4))
+    const row = pixels.subarray(y * width * 4, (y + 1) * width * 4)
+    const type = filters[y % filters.length]
+    const previous = y > 0 ? pixels.subarray((y - 1) * width * 4, y * width * 4) : null
+    rows.push(Buffer.from([type]), filterRow(row, previous, 4, type))
   }
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
@@ -59,6 +84,62 @@ export function encodePngRgba(width, height, pixels) {
     pngChunk('IDAT', zlib.deflateSync(Buffer.concat(rows))),
     pngChunk('IEND', Buffer.alloc(0)),
   ])
+}
+
+/** Decode unfiltered PNG samples for asserting saved pixel values in tests. */
+export function decodePngRaw(bytes) {
+  if (!bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
+    throw new Error('not a PNG')
+  }
+  let offset = 8
+  let width = 0
+  let height = 0
+  let bitDepth = 0
+  let colorType = 0
+  const idat = []
+  const chunks = []
+  while (offset + 12 <= bytes.length) {
+    const length = bytes.readUInt32BE(offset)
+    const name = bytes.subarray(offset + 4, offset + 8).toString('ascii')
+    const body = bytes.subarray(offset + 8, offset + 8 + length)
+    chunks.push(name)
+    if (name === 'IHDR') {
+      width = body.readUInt32BE(0)
+      height = body.readUInt32BE(4)
+      bitDepth = body[8]
+      colorType = body[9]
+    } else if (name === 'IDAT') idat.push(body)
+    offset += 12 + length
+  }
+  const channels = { 0: 1, 2: 3, 4: 2, 6: 4 }[colorType]
+  if (!channels || bitDepth !== 8) throw new Error('unsupported test PNG')
+  const bytesPerPixel = channels
+  const rowBytes = width * bytesPerPixel
+  const encoded = zlib.inflateSync(Buffer.concat(idat))
+  const pixels = Buffer.alloc(rowBytes * height)
+  for (let y = 0; y < height; y += 1) {
+    const start = y * (rowBytes + 1)
+    const type = encoded[start]
+    for (let x = 0; x < rowBytes; x += 1) {
+      const value = encoded[start + 1 + x]
+      const left = x >= bytesPerPixel ? pixels[y * rowBytes + x - bytesPerPixel] : 0
+      const up = y > 0 ? pixels[(y - 1) * rowBytes + x] : 0
+      const upLeft = y > 0 && x >= bytesPerPixel ? pixels[(y - 1) * rowBytes + x - bytesPerPixel] : 0
+      let prediction = 0
+      if (type === 1) prediction = left
+      else if (type === 2) prediction = up
+      else if (type === 3) prediction = (left + up) >>> 1
+      else if (type === 4) {
+        const estimate = left + up - upLeft
+        const a = Math.abs(estimate - left)
+        const b = Math.abs(estimate - up)
+        const c = Math.abs(estimate - upLeft)
+        prediction = a <= b && a <= c ? left : (b <= c ? up : upLeft)
+      } else if (type !== 0) throw new Error('unsupported test PNG filter')
+      pixels[y * rowBytes + x] = (value + prediction) & 0xff
+    }
+  }
+  return { width, height, bitDepth, colorType, channels, pixels, chunks }
 }
 
 /** Canonical upstream mask: white opaque pixels are protected; transparent pixels are editable. */

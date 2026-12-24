@@ -60,6 +60,7 @@ export async function runPaidPlan(plan, {
   const secrets = [apiKey]
   const endpointUrl = apiUrl(base, plan.endpoint)
   const timeoutMs = plan.timeoutSeconds * 1000
+  const preserveTransparency = plan.fields.background === 'transparent'
 
   io.out(`Job: ${jobId}`)
   io.out(`Task record: ${jobPath}`)
@@ -261,6 +262,7 @@ export async function runPaidPlan(plan, {
           imageIndex,
           url: entry.url,
           basename: basenames[imageIndex],
+          preserveTransparency,
         })
         pendingSet.add(pendingPath)
       } catch (error) {
@@ -296,7 +298,7 @@ export async function runPaidPlan(plan, {
       const basename = basenames[imageIndex]
       if (entry.kind === 'inline') {
         try {
-          const saved = await writeImageFile(outputDir, basename, entry.buffer)
+          const saved = await writeImageFile(outputDir, basename, entry.buffer, { preserveTransparency })
           savedFiles.push(saved.path)
         } catch (error) {
           failed.set(imageIndex, error)
@@ -317,7 +319,7 @@ export async function runPaidPlan(plan, {
           retryDelaysMs: downloadRetryDelaysMs,
           env,
         })
-        const saved = await writeImageFile(outputDir, basename, downloaded.buffer)
+        const saved = await writeImageFile(outputDir, basename, downloaded.buffer, { preserveTransparency })
         savedFiles.push(saved.path)
         if (pendingSet.has(pendingPath)) {
           await fs.rm(pendingPath, { force: true })

@@ -8,6 +8,7 @@ import {
   MAX_REDIRECTS,
 } from './constants.mjs'
 import { HttpError, requestBuffer } from './http.mjs'
+import { makePngOpaque } from './png.mjs'
 import { validateDownloadUrl } from './url.mjs'
 import {
   CliError,
@@ -157,6 +158,7 @@ export async function writePendingDownload({
   imageIndex,
   url,
   basename,
+  preserveTransparency = false,
 }) {
   const filePath = pendingFilePath(outputDir, jobId, itemIndex, imageIndex)
   try {
@@ -168,6 +170,7 @@ export async function writePendingDownload({
       url,
       output_dir: outputDir,
       basename,
+      preserve_transparency: preserveTransparency === true,
       created_at: new Date().toISOString(),
     }, { mode: 0o600 })
   } catch (error) {
@@ -218,21 +221,27 @@ export async function readPendingDownload(filePath, { cwd = process.cwd() } = {}
     url,
     outputDir: parsed.output_dir,
     basename: sanitizeNamePart(parsed.basename),
+    preserveTransparency: parsed.preserve_transparency === true,
   }
 }
 
-export async function writeImageFile(outputDir, basename, media) {
+export async function writeImageFile(outputDir, basename, media, { preserveTransparency = false } = {}) {
   const type = detectImageType(media)
   if (!type) {
     throw new ImageResultError('返回的数据不是可识别的图片。', 'not_an_image')
   }
+  // Some image models return RGBA PNGs with a faint alpha wash or transparent
+  // border even for an opaque request. Keep the opaque pixel values instead of
+  // asking the API for another paid result. Explicit transparent output keeps
+  // the provider's original PNG bytes.
+  const output = !preserveTransparency && type.mime === 'image/png' ? makePngOpaque(media) : media
   const cleanBase = sanitizeNamePart(basename)
   for (let attempt = 0; attempt < 100; attempt += 1) {
     const suffix = attempt === 0 ? '' : `-${attempt + 1}`
     const target = path.join(outputDir, `${cleanBase}${suffix}.${type.ext}`)
     try {
-      await fs.writeFile(target, media, { flag: 'wx', mode: 0o644 })
-      return { path: target, mime: type.mime, ext: type.ext, bytes: media.length }
+      await fs.writeFile(target, output, { flag: 'wx', mode: 0o644 })
+      return { path: target, mime: type.mime, ext: type.ext, bytes: output.length }
     } catch (error) {
       if (error?.code === 'EEXIST') continue
       throw new ImageResultError(`无法保存图片 ${target}（${describeFsError(error)}）`, 'image_save_failed')

@@ -97,6 +97,7 @@ node "<SKILL_DIR>/scripts/generate.mjs" --get-config
 - 尺寸优先级：`--size <WxH|auto>` 与 `--aspect`/`--resolution` 互斥。使用 `--aspect` 时没给分辨率，GPT 档位按 1K 处理；使用 `--resolution` 时没给比例，GPT 档位按 1:1 处理。完全没给尺寸时不要添加尺寸字段。
 - 改图且用户没有要求新比例时，不要添加 `--aspect`/`--resolution`/`--size`，让上游参考原图形状。
 - `--quality`、`--background`、`--output-format` 只能传公共接口支持的值；不要发明模型私有字段。档位不支持时移除参数，不要改用 `generic` 来绕过能力检查，除非用户明确要原样透传并理解可能被拒。
+- 只有用户明确要透明背景时才传 `--background transparent`。默认、`auto` 和 `opaque` 输出保存时会移除上游 PNG 意外携带的 alpha 通道并保留原 RGB，不会重新生成；显式透明输出则保留 alpha。局部遮罩改图后如出现整图透明边，不要归咎于涂抹位置或直接重新提交，先说明结果保存会做上述处理。
 - 用户要 GIF 动图时，只有在模型属于 GPT Image 档位且已知支持 GIF（如 `gpt-image-2.6-sunburst`）时添加 `--output-format gif`，并在提示词里描述动作和循环；不要只把“GIF”写进提示词。当前 CLI 未暴露帧数、帧间隔等 GIF 专属参数，使用模型默认值；其他档位或模型不支持时不要自动换模型或换格式重试。
 - `--image <本地路径或公网 URL>` 支持 PNG、JPEG、WebP，单文件不超过 20MB；`--edit` 至少需要一个 `--image`，可以重复多次。不接受内联 data URL 作为输入。
 - 局部改图使用 `--edit --mask <本地 PNG> --image <第一张本地原图>`，可继续按顺序附加其他参考图。`--mask` 只能是 GPT Image 或 Grok Imagine 档位，不能用于通用档位、文生图、没有 `--image` 或第一张是 URL 的请求。遮罩必须是 8 位 RGBA、非隔行 PNG，宽高与第一张参考图完全一致，各自不超过 4096 像素、文件不超过 20MB，并同时包含透明和不透明像素。上游遮罩约定：透明 alpha=0 是可修改区域，不透明（包括白色 alpha=255）是受保护的原图像素；不要把灰度 JPEG 或只含 alpha 的黑白预览当成遮罩。DSH 工作台的白色画笔涂抹是界面显示，提交时由工作台转换为这种透明=可改的遮罩，不要重复提交或自行反转。CLI 会检查尺寸等约束，尺寸不符会直接预检失败，不会发送请求。

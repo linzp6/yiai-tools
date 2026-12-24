@@ -14,6 +14,8 @@ import {
   writePendingDownload,
 } from '../plugins/yiai-image-gen/skills/yiai-image-gen/scripts/lib/images.mjs'
 import {
+  decodePngRaw,
+  encodePngRgba,
   makeTempDir,
   PNG_BASE64,
   PNG_BYTES,
@@ -67,7 +69,7 @@ test('readLocalImage detects real content instead of the file extension', async 
   }
 })
 
-test('writeImageFile writes original bytes and never overwrites an existing image', async () => {
+test('writeImageFile writes opaque PNGs unchanged and never overwrites an existing image', async () => {
   const root = await makeTempDir()
   try {
     const first = await writeImageFile(root, 'result', PNG_BYTES)
@@ -80,6 +82,38 @@ test('writeImageFile writes original bytes and never overwrites an existing imag
     assert.equal(path.basename(gif.path), 'anim.gif')
     assert.equal(gif.mime, 'image/gif')
     await assert.rejects(writeImageFile(root, 'bad', Buffer.from('not an image')), /不是可识别的图片/)
+  } finally {
+    await removeTempDir(root)
+  }
+})
+
+test('saved translucent PNGs lose only alpha unless transparency was explicitly requested', async () => {
+  const root = await makeTempDir()
+  try {
+    const width = 4
+    const height = 3
+    const rgba = Buffer.alloc(width * height * 4)
+    const rgb = Buffer.alloc(width * height * 3)
+    for (let index = 0; index < width * height; index += 1) {
+      rgba[index * 4] = index * 11
+      rgba[index * 4 + 1] = 180 - index * 5
+      rgba[index * 4 + 2] = 35 + index * 7
+      rgba[index * 4 + 3] = (index * 31) % 254
+      rgba.copy(rgb, index * 3, index * 4, index * 4 + 3)
+    }
+    const translucent = encodePngRgba(width, height, rgba, { filters: [1, 2, 3, 4] })
+
+    const opaqueResult = await writeImageFile(root, 'opaque', translucent)
+    const opaqueBytes = await fs.readFile(opaqueResult.path)
+    const decoded = decodePngRaw(opaqueBytes)
+    assert.equal(opaqueResult.bytes, opaqueBytes.length)
+    assert.equal(decoded.colorType, 2)
+    assert.equal(decoded.pixels.equals(rgb), true)
+
+    const transparentResult = await writeImageFile(root, 'transparent', translucent, {
+      preserveTransparency: true,
+    })
+    assert.equal((await fs.readFile(transparentResult.path)).equals(translucent), true)
   } finally {
     await removeTempDir(root)
   }
@@ -186,6 +220,17 @@ test('pending download records are private, parseable, and preserve the download
     assert.equal(parsed.imageIndex, 0)
     assert.equal(parsed.url, 'https://example.com/image.png')
     assert.equal(parsed.basename, basename)
+    assert.equal(parsed.preserveTransparency, false)
+    const transparentPath = await writePendingDownload({
+      outputDir: root,
+      jobId: 'yiai-20260101-000001-abcdef',
+      itemIndex: 0,
+      imageIndex: 0,
+      url: 'https://example.com/transparent.png',
+      basename,
+      preserveTransparency: true,
+    })
+    assert.equal((await readPendingDownload(transparentPath)).preserveTransparency, true)
     if (process.platform !== 'win32') {
       const stat = await fs.stat(pending)
       assert.equal(stat.mode & 0o077, 0)

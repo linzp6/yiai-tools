@@ -6,6 +6,8 @@ import { runCli } from '../plugins/yiai-image-gen/skills/yiai-image-gen/scripts/
 import {
   captureIO,
   cleanEnv,
+  decodePngRaw,
+  encodePngRgba,
   makeTempDir,
   PNG_BYTES,
   removeTempDir,
@@ -206,6 +208,57 @@ test('generation saves a b64 image and keeps prompts and keys out of task record
     const list = await run(env, root, ['--job-status'])
     assert.equal(list.code, 0, list.err)
     assert.match(list.out, new RegExp(record.job_id))
+  } finally {
+    await mock.close()
+    await removeTempDir(root)
+  }
+})
+
+test('CLI removes unwanted result alpha by default and keeps it when transparency is requested', async () => {
+  const root = await makeTempDir()
+  const width = 3
+  const height = 2
+  const rgba = Buffer.alloc(width * height * 4)
+  const rgb = Buffer.alloc(width * height * 3)
+  for (let index = 0; index < width * height; index += 1) {
+    rgba[index * 4] = 20 + index * 9
+    rgba[index * 4 + 1] = 70 + index * 11
+    rgba[index * 4 + 2] = 140 - index * 13
+    rgba[index * 4 + 3] = index === 0 ? 0 : index * 30 + 25
+    rgba.copy(rgb, index * 3, index * 4, index * 4 + 3)
+  }
+  const translucent = encodePngRgba(width, height, rgba, { filters: [0, 2] })
+  const mock = await startServer((req, res) => {
+    sendJson(res, 200, { created: 1, data: [{ b64_json: translucent.toString('base64') }] })
+  })
+  try {
+    const stateDir = path.join(root, 'state')
+    const env = envFor(mock.baseUrl, stateDir)
+    const opaqueDir = path.join(root, 'opaque')
+    const normal = await run(env, root, [
+      '--model', 'gpt-image-2',
+      '--prompt', 'an opaque poster',
+      '--output-dir', opaqueDir,
+    ])
+    assert.equal(normal.code, 0, normal.err)
+    const opaqueName = (await fs.readdir(opaqueDir))[0]
+    const saved = decodePngRaw(await fs.readFile(path.join(opaqueDir, opaqueName)))
+    assert.equal(saved.colorType, 2)
+    assert.equal(saved.pixels.equals(rgb), true)
+    assert.equal(mock.requests[0].json.background, undefined)
+
+    const transparentDir = path.join(root, 'transparent')
+    const transparent = await run(env, root, [
+      '--model', 'gpt-image-2',
+      '--prompt', 'a transparent sticker',
+      '--background', 'transparent',
+      '--output-dir', transparentDir,
+    ])
+    assert.equal(transparent.code, 0, transparent.err)
+    const transparentName = (await fs.readdir(transparentDir))[0]
+    assert.equal((await fs.readFile(path.join(transparentDir, transparentName))).equals(translucent), true)
+    assert.equal(mock.requests[1].json.background, 'transparent')
+    assert.equal(mock.requests[1].json.output_format, 'png')
   } finally {
     await mock.close()
     await removeTempDir(root)
