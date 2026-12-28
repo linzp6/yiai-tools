@@ -167,6 +167,8 @@ export function cleanEnv(extra = {}) {
   const env = { ...process.env }
   delete env.YIAI_IMAGE_BASE_URL
   delete env.YIAI_IMAGE_API_KEY
+  delete env.YIAI_VIDEO_BASE_URL
+  delete env.YIAI_VIDEO_API_KEY
   delete env.YIAI_IMAGE_CONFIG_DIR
   for (const name of [
     'HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY',

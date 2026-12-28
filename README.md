@@ -10,7 +10,7 @@
 - **视频模型**：Seedance、MiniMax、HappyHorse；支持文生视频、首帧 / 尾帧 / 参考图图生视频
 - **视频流程**：异步创建、自动轮询、下载并保存；中断后可用任务号恢复查询，不会重新创建
 - **视频参数校验**：创建前按模型检查必填参数和官方取值；MiniMax H3 纯文本比例必填且不能为 `adaptive`，DSH 视频配置或命令行可保存/传入模型默认值
-- **共享配置**：两个技能共用网关地址和 API Key；视频默认模型和默认生成参数单独保存
+- **独立 / 共享配置**：生图和生视频可分别配置网关地址与 API Key；未配置独立值时继续回退到现有的共享配置
 - **参数 / 批量**：图片支持 1K / 2K / 4K、比例、质量、透明背景、GIF，以及批量生成
 - **安全**：付费前校验参数；可能已发出的创建请求绝不自动重发
 - **网络**：自动使用 `HTTP_PROXY` / `HTTPS_PROXY` / `NO_PROXY` 环境变量
@@ -28,7 +28,7 @@
 | 其他支持 Agent Skills 的客户端 | 复制 `plugins/yiai-image-gen/skills/yiai-image-gen/` 和 `plugins/yiai-video-gen/skills/yiai-video-gen/` 两个文件夹到客户端的技能目录，新开对话 |
 | 本地开发 | 在 DSH 的「添加插件」中选择本目录（包含 `package.json` 和 `dsh/` 的目录） |
 
-复制技能文件夹时，目录名请保持 `yiai-image-gen` 和 `yiai-video-gen`。两个技能共享同一份凭据配置。脚本不需要第三方依赖，不需要执行 `npm install`。常见技能目录：
+复制技能文件夹时，目录名请保持 `yiai-image-gen` 和 `yiai-video-gen`。两个技能默认共享同一份凭据配置，也可以为生图或生视频单独配置网关地址和 API Key。脚本不需要第三方依赖，不需要执行 `npm install`。常见技能目录：
 
 - DSH 用户级技能目录（不用插件包时）：`~/.dsh/skills/`
 - 通用 Agent Skills 目录：`~/.agents/skills/`
@@ -45,32 +45,56 @@
 
 > 我的 YiAI 网关是 https://yiai.example.com，Key 是 sk-xxxx。帮我画一张 16:9 的雨夜城市海报。
 
-如果还没配置，Agent 会主动向你索要。它会把地址和 Key 保存在本机，不需要你手动运行命令。Key 只保存到：
+如果还没配置，Agent 会主动向你索要。它会把地址和 Key 保存在本机，不需要你手动运行命令。凭据只保存到：
 
 ```text
 ~/.yiai-image-gen/config.json
+~/.yiai-image-gen/video-config.json
 ```
 
-配置文件保存在本机并使用明文 JSON，POSIX 系统上权限设为 `0600`。两个技能都从这个共享文件读取网关地址和 API Key；Key 只发送到你配置的 YiAI 网关，不会打印在命令输出、日志或任务记录里。请只在可信的对话中提供 Key。视频默认模型单独保存在 `~/.yiai-image-gen/video-config.json`。DSH 面板保存的默认模型和默认生图参数也写入共享文件；默认参数位于 `generation_defaults` 字段，按模型档位保存。
+配置文件保存在本机并使用明文 JSON，POSIX 系统上权限设为 `0600`。默认情况下，两个技能共用 `config.json` 里的 `base_url` 和 `api_key`；也可以给生图或视频单独配置，独立值只覆盖对应的技能，未设置的 URL 或 Key 会按字段回退到共享值：
+
+| 用途 | 环境变量（优先） | 配置文件（其次） |
+| --- | --- | --- |
+| 生图独立配置 | `YIAI_IMAGE_BASE_URL` / `YIAI_IMAGE_API_KEY` | `config.json` 的 `image_base_url` / `image_api_key` |
+| 视频独立配置 | `YIAI_VIDEO_BASE_URL` / `YIAI_VIDEO_API_KEY` | `video-config.json` 的 `video_base_url` / `video_api_key` |
+| 统一 / 回退配置 | 视频可继续回退到 `YIAI_IMAGE_BASE_URL` / `YIAI_IMAGE_API_KEY` | `config.json` 的 `base_url` / `api_key` |
+
+- 生图取值顺序：`YIAI_IMAGE_*` 环境变量 → `config.json` 的 `image_*` → `config.json` 共享 `base_url` / `api_key`。
+- 视频取值顺序：`YIAI_VIDEO_*` 环境变量 → `video-config.json` 的 `video_*` → `YIAI_IMAGE_*` 环境变量 → `config.json` 共享 `base_url` / `api_key`。
+- URL 和 Key 各自按上述顺序取值；例如只配置了独立 URL，Key 仍可使用共享 Key。
+- `--get-config` 会显示当前生效值来自环境变量、独立配置还是共享配置（Key 只显示脱敏值）。Key 只发送到你配置的 YiAI 网关，不会打印在命令输出、日志或任务记录里。请只在可信的对话中提供 Key。视频默认模型单独保存在 `~/.yiai-image-gen/video-config.json`。DSH 面板保存的默认模型和默认生图参数也写入共享文件；默认参数位于 `generation_defaults` 字段，按模型档位保存。
 
 想自己运行命令时，也可以手动设置：
 
 ```powershell
+# 统一 / 共享配置：没有独立配置时生图和视频都使用它
 node "<技能目录>/scripts/generate.mjs" --set-base-url "https://yiai.example.com"
 node "<技能目录>/scripts/generate.mjs" --set-key "<YOUR_YIAI_API_KEY>"
+
+# 只给生图设置独立配置（覆盖共享 URL / Key）
+node "<技能目录>/scripts/generate.mjs" --set-image-base-url "https://image.example.com"
+node "<技能目录>/scripts/generate.mjs" --set-image-key "<YOUR_IMAGE_API_KEY>"
+node "<技能目录>/scripts/generate.mjs" --clear-image-credentials  # 清除后回退到共享配置
+
+# 只给视频设置独立配置（在视频技能目录运行）
+node "<视频技能目录>/scripts/generate.mjs" --set-video-base-url "https://video.example.com"
+node "<视频技能目录>/scripts/generate.mjs" --set-video-key "<YOUR_VIDEO_API_KEY>"
+node "<视频技能目录>/scripts/generate.mjs" --clear-video-credentials  # 清除后回退到共享配置
+
 node "<技能目录>/scripts/generate.mjs" --get-config
 ```
 
-`<技能目录>` 是包含 `SKILL.md` 的目录。也可以不保存 Key，改用环境变量：
+`<技能目录>` 是包含 `SKILL.md` 的目录。也可以不保存 Key，改用环境变量（`YIAI_IMAGE_*` 继续可用；视频也可单独使用 `YIAI_VIDEO_BASE_URL` / `YIAI_VIDEO_API_KEY`）：
 
 ```text
 YIAI_IMAGE_BASE_URL=https://yiai.example.com
 YIAI_IMAGE_API_KEY=sk-...
 ```
 
-环境变量优先于配置文件。使用 HTTP 地址也能连接自托管网关，但 API Key 会明文传输，CLI 会提示你优先使用 HTTPS。
+使用 HTTP 地址也能连接自托管网关，但 API Key 会明文传输，CLI 会提示你优先使用 HTTPS。
 
-生图和视频的技能脚本都支持这些配置命令，写入的是同一份共享配置；视频默认模型和默认参数可在 DSH「视频配置」中设置，或由视频技能的 `--choose-model` 单独选择。
+生图和视频的技能脚本都支持共享的 `--set-base-url` / `--set-key`，以及各自的独立配置命令；视频默认模型和默认参数可在 DSH「视频配置」中设置，或由视频技能的 `--choose-model` 单独选择。
 
 ### 3. 图片：选择默认生图模型
 
@@ -184,7 +208,7 @@ Gemini、Seedream 以及未识别模型走通用模式：插件只提交你明�
 
 ## 视频生成（yiai-video-gen）
 
-视频技能位于 `plugins/yiai-video-gen/skills/yiai-video-gen/`，安装方式见上文。它和生图技能共用网关地址和 API Key，但视频默认模型和默认生成参数单独保存在 `~/.yiai-image-gen/video-config.json`，避免把图片默认模型误用到视频。新版 DSH 聊天输入框工具栏同时有「生图配置」和「视频配置」；视频配置只保存默认值，不会生成视频或扣费。其他智能体没有 DSH 面板，必须按下方参数表向用户说明并确认后再生成。
+视频技能位于 `plugins/yiai-video-gen/skills/yiai-video-gen/`，安装方式见上文。它默认和生图技能共用网关地址和 API Key，也可以用 `video-config.json` 或 `YIAI_VIDEO_*` 环境变量单独配置。视频默认模型和默认生成参数单独保存在 `~/.yiai-image-gen/video-config.json`，避免把图片默认模型误用到视频。新版 DSH 聊天输入框工具栏同时有「生图配置」和「视频配置」；视频配置只保存默认值，不会生成视频或扣费。其他智能体没有 DSH 面板，必须按下方参数表向用户说明并确认后再生成。
 
 支持三个 provider（模型名由网关配置，下面是当前常见命名）：
 
@@ -197,7 +221,7 @@ Gemini、Seedream 以及未识别模型走通用模式：插件只提交你明�
 - 本地输入图片支持 PNG、JPEG、WebP，单个最大 20MB；也可以使用 `http(s)` 图片链接。CLI 会把本地图片转成 data URL 发给网关。
 - 当前只支持提示词和图片输入；不支持参考视频、参考音频或 HappyHorse `video-edit` 模型。`happyhorse-*-video-edit` 不会出现在视频模型候选列表中。
 - 自定义模型别名可以用 `--provider seedance|minimax|happyhorse` 明确协议。
-- 视频技能同样支持 `--set-base-url`、`--set-key` 和 `--get-config`，它们读写同一个共享配置。
+- 视频技能同样支持共享的 `--set-base-url`、`--set-key`、`--get-config`；需要独立配置时使用 `--set-video-base-url`、`--set-video-key`，清除独立配置用 `--clear-video-credentials`。
 - 官方参数文档：[MiniMax 接口概览 · 视频模型](https://platform.minimax.cn/docs/api-reference/api-overview#%E8%A7%86%E9%A2%91%E6%A8%A1%E5%9E%8B)、[MiniMax 创建视频生成任务 V2](https://platform.minimax.cn/docs/api-reference/video-generation-v2-create)、[MiniMax 视频生成指南](https://platform.minimax.cn/docs/guides/video-generation)、[Seedance 创建视频生成任务](https://ark.volcengine.com/region:cn-beijing/docs/create-video-generation-task-api)。
 
 ### 视频模型必填参数与官方取值
@@ -258,16 +282,16 @@ Gemini、Seedream 以及未识别模型走通用模式：插件只提交你明�
 - MiniMax H3 系列的时长、分辨率、宽高比标为必填；未填写会阻止保存。面板中预填的只是建议值，只有点击保存后才会写入 `video-config.json`。
 - 已保存但当前插件不支持的默认模型会保留在列表中并标记为不支持，不会被静默替换；选择当前支持的模型再保存即可更新默认模型。
 - 保存时同时把所选模型设为默认视频模型；默认参数按精确模型分别保存，切换模型不会丢失其他模型的默认值。
-- 面板只读模型列表和 `video-config.json`，不会生成视频、不会扣费；生成和查询仍由 Agent 调用 CLI 完成。
+- 面板按视频凭据（视频独立配置优先，否则回退到共享配置）读取模型列表和 `video-config.json`，不会生成视频、不会扣费；生成和查询仍由 Agent 调用 CLI 完成。
 - 模型选择旁可点击「拉取最新模型」重新读取当前 `/v1/models`；`--get-config` 能看到已保存的默认参数。
 - 旁边的「生图配置」按钮仍只配置图片，不受视频默认值影响。
 
 ### 选择视频默认模型
 
-视频默认模型与图片默认模型互不影响，保存在 `~/.yiai-image-gen/video-config.json`（默认路径；共享配置目录可用 `YIAI_IMAGE_CONFIG_DIR` 覆盖）。默认模型和按模型保存的默认参数可在 DSH「视频配置」中设置，也可以用下面的 CLI。如果尚未选择，先运行：
+视频默认模型、视频默认参数和可选的视频独立凭据保存在 `~/.yiai-image-gen/video-config.json`（默认路径；配置目录可用 `YIAI_IMAGE_CONFIG_DIR` 覆盖）。默认模型和按模型保存的默认参数可在 DSH「视频配置」中设置，也可以用下面的 CLI。如果尚未选择，先运行：
 
 ```powershell
-# 查看共享凭据和视频默认模型
+# 查看当前生效的视频凭据来源、视频默认模型和共享回退配置
 node "<视频技能目录>/scripts/generate.mjs" --get-config
 
 # 免费查看当前 Key 可见的三个 provider 模型
@@ -422,7 +446,7 @@ NO_PROXY=localhost,127.0.0.1
 - **支持局部编辑吗？** GPT Image 2/2.5 继续使用透明 mask；GPT Image 2.6 在工作台中使用「标注编辑」，在图片上用红色笔迹标出要修改的区域，并通过 `image + markup + prompt` 提交。Grok Imagine 和其他模型不发送这两种局部标注路径。
 - **遮罩改图后图片边缘发白或透明？** 这是上游返回了非遮罩语义的 alpha 通道：局部重绘只标记一小块区域，但返回 PNG 的整张图都可能带部分透明。0.6.8 起，未明确要求透明背景的结果在保存前只移除这个 alpha 通道，保留原有 RGB 像素，不需要重新生成；明确要求透明背景时不会被误处理。
 - **可以同时生成很多张吗？** 可以。用 `--count` 重复同一提示词，或用 `--batch-inline` 提交多个提示词；单次调用最多 100 个任务，并发最大 8。每个任务独立计费。
-- **怎么修改图片默认模型、默认生图参数或网关地址？** 在 DSH 聊天输入框的工具栏内点击「生图配置」可以同时更换默认模型和修改默认生图参数。也可以运行图片技能的 `--choose-model` 重新选择默认模型；不在模型列表里的自定义别名可用 `--set-model`。网关地址用 `--set-base-url`；查看当前默认模型、默认参数和网关地址用 `--get-config`。视频默认模型和视频默认参数在「视频配置」中设置，网关和 Key 使用同一份共享配置。
+- **怎么修改图片默认模型、默认生图参数或网关地址？** 在 DSH 聊天输入框的工具栏内点击「生图配置」可以同时更换默认模型和修改默认生图参数。也可以运行图片技能的 `--choose-model` 重新选择默认模型；不在模型列表里的自定义别名可用 `--set-model`。网关地址用 `--set-base-url` 修改共享值，或用 `--set-image-base-url` / `--set-image-key` 只给生图配置独立值；查看当前生效值及来源用 `--get-config`。视频默认模型和视频默认参数在「视频配置」中设置；视频凭据优先用 `--set-video-base-url` / `--set-video-key` / `YIAI_VIDEO_*` 独立配置，未配置时回退到共享配置。
 - **视频支持哪些模型？** 当前支持 Seedance、MiniMax 和 HappyHorse 三个 provider；模型是否真正可用取决于 Key 分组、模型白名单和上游配置。`/v1/models` 里的其他视频模型（例如 Grok 视频）不会自动当作已支持模型。
 - **为什么 DSH 里没有视频配置按钮？** DSH 聊天输入框工具栏在「生图配置」旁提供「视频配置」按钮。若没有出现，确认已在插件设置启用 `yiai-tools`，然后刷新页面或重启 DSH 并新开对话。
 - **为什么 MiniMax H3 报缺少时长、分辨率或比例？** MiniMax H3 系列没有安全的插件默认值：时长和分辨率必填，纯文本比例必须是具体比例且不能为 `adaptive`。请在 DSH「视频配置」中为当前模型保存默认值，或在命令中显式传入 `--duration`、`--resolution`、`--aspect`；这是为了避免创建了必失败的任务。
@@ -443,6 +467,9 @@ node "<技能目录>/scripts/generate.mjs" --version
 # 配置
 node "<技能目录>/scripts/generate.mjs" --set-base-url "https://yiai.example.com"
 node "<技能目录>/scripts/generate.mjs" --set-key "<YOUR_YIAI_API_KEY>"
+node "<技能目录>/scripts/generate.mjs" --set-image-base-url "https://image.example.com"
+node "<技能目录>/scripts/generate.mjs" --set-image-key "<YOUR_IMAGE_API_KEY>"
+node "<技能目录>/scripts/generate.mjs" --clear-image-credentials
 node "<技能目录>/scripts/generate.mjs" --get-config
 node "<技能目录>/scripts/generate.mjs" --config-path
 
@@ -479,7 +506,7 @@ node "<技能目录>/scripts/generate.mjs" --retry-download "<PENDING_JSON>"
 
 ## 项目信息
 
-- 版本：`0.6.4`
+- 版本：`0.6.13`
 - 仓库：[linzp6/yiai-tools](https://github.com/linzp6/yiai-tools)
 - 需要：Node.js 18+
 - 许可证：LGPL-3.0-or-later

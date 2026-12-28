@@ -133,6 +133,43 @@ test('DSH image config state reports model candidates and never exposes credenti
   }
 })
 
+test('DSH image config uses image-specific credentials before shared config', async () => {
+  const root = await makeTempDir()
+  const sharedServer = await startServer((req, res) => {
+    sendJson(res, 200, { data: [{ id: 'grok-imagine-image' }] })
+  })
+  const imageServer = await startServer((req, res) => {
+    sendJson(res, 200, { data: [{ id: 'gpt-image-2' }] })
+  })
+  const imageKey = 'sk-dsh-own-image-secret-1111'
+  try {
+    const stateDir = path.join(root, 'state')
+    await fs.mkdir(stateDir, { recursive: true })
+    await fs.writeFile(path.join(stateDir, 'config.json'), JSON.stringify({
+      base_url: sharedServer.baseUrl,
+      api_key: 'sk-dsh-shared-image-secret-0000',
+      image_base_url: imageServer.baseUrl,
+      image_api_key: imageKey,
+    }), 'utf8')
+    const state = await getImageConfigState({
+      env: cleanEnv({ YIAI_IMAGE_CONFIG_DIR: stateDir }),
+      cwd: root,
+      homeDir: root,
+    })
+    assert.equal(state.modelError, null)
+    assert.deepEqual(state.models.map((model) => model.id), ['gpt-image-2'])
+    assert.equal(imageServer.requests.length, 1)
+    assert.equal(imageServer.requests[0].url, '/v1/models')
+    assert.equal(imageServer.requests[0].headers.authorization, `Bearer ${imageKey}`)
+    assert.equal(sharedServer.requests.length, 0)
+    assert.equal(JSON.stringify(state).includes(imageKey), false)
+  } finally {
+    await imageServer.close()
+    await sharedServer.close()
+    await removeTempDir(root)
+  }
+})
+
 test('DSH image config state re-reads /v1/models on every refresh request', async () => {
   const root = await makeTempDir()
   let visible = [{ id: 'gpt-image-2' }]

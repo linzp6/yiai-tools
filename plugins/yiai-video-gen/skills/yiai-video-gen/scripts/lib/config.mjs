@@ -10,7 +10,12 @@ import {
   ensureWritableDir,
 } from './util.mjs'
 
-const VIDEO_CONFIG_KEYS = new Set(['default_model', 'generation_defaults'])
+const VIDEO_CONFIG_KEYS = new Set([
+  'video_base_url',
+  'video_api_key',
+  'default_model',
+  'generation_defaults',
+])
 const VIDEO_DEFAULT_KEYS = new Set(['duration', 'resolution', 'aspect'])
 
 export function homeDirectory(homeDir) {
@@ -111,6 +116,20 @@ function parseVideoConfigValue(raw, filePath) {
     }
   }
   const config = {}
+  if (raw.video_base_url !== undefined) {
+    if (typeof raw.video_base_url !== 'string') {
+      throw new CliError('视频配置字段 video_base_url 必须是字符串。', { code: 'invalid_config' })
+    }
+    if (raw.video_base_url.trim()) {
+      config.video_base_url = normalizeBaseUrl(raw.video_base_url).baseUrl
+    }
+  }
+  if (raw.video_api_key !== undefined) {
+    if (typeof raw.video_api_key !== 'string') {
+      throw new CliError('视频配置字段 video_api_key 必须是字符串。', { code: 'invalid_config' })
+    }
+    if (raw.video_api_key.trim()) config.video_api_key = validateStoredKey(raw.video_api_key)
+  }
   if (raw.default_model !== undefined) config.default_model = validateModelId(raw.default_model)
   if (raw.generation_defaults !== undefined) {
     const rawDefaults = raw.generation_defaults
@@ -169,16 +188,38 @@ export async function loadSettings({ env = process.env, cwd = process.cwd(), hom
   const options = { env, cwd, homeDir }
   const shared = await loadSharedConfig(options)
   const video = await loadVideoConfig(options)
-  const envBase = envValue(env, 'YIAI_IMAGE_BASE_URL')
-  const envKey = envValue(env, 'YIAI_IMAGE_API_KEY')
-  const rawBase = envBase ?? shared.config.base_url ?? null
+  const envVideoBase = envValue(env, 'YIAI_VIDEO_BASE_URL')
+  const envVideoKey = envValue(env, 'YIAI_VIDEO_API_KEY')
+  const envSharedBase = envValue(env, 'YIAI_IMAGE_BASE_URL')
+  const envSharedKey = envValue(env, 'YIAI_IMAGE_API_KEY')
+  const videoBase = video.config.video_base_url || null
+  const videoKey = video.config.video_api_key || null
+  const sharedBase = shared.config.base_url || null
+  const sharedKey = shared.config.api_key || null
+  const rawBase = envVideoBase ?? videoBase ?? envSharedBase ?? sharedBase
   const base = rawBase ? normalizeBaseUrl(rawBase) : null
-  const apiKey = envKey ?? (shared.config.api_key ? validateStoredKey(shared.config.api_key) : null)
+  const apiKey = envVideoKey ?? videoKey ?? envSharedKey ?? (sharedKey ? validateStoredKey(sharedKey) : null)
   return {
     base,
-    baseSource: envBase ? 'environment' : shared.config.base_url ? 'config' : 'none',
+    baseSource: envVideoBase
+      ? 'environment'
+      : videoBase
+        ? 'video-config'
+        : envSharedBase
+          ? 'environment-shared'
+          : sharedBase
+            ? 'shared-config'
+            : 'none',
     apiKey,
-    apiKeySource: envKey ? 'environment' : shared.config.api_key ? 'config' : 'none',
+    apiKeySource: envVideoKey
+      ? 'environment'
+      : videoKey
+        ? 'video-config'
+        : envSharedKey
+          ? 'environment-shared'
+          : sharedKey
+            ? 'shared-config'
+            : 'none',
     defaultModel: video.config.default_model || null,
     defaultModelSource: video.config.default_model ? 'config' : 'default',
     videoGenerationDefaults: video.config.generation_defaults || {},
@@ -201,6 +242,32 @@ export async function setApiKey(options, raw) {
   const shared = await loadSharedConfig(options)
   await atomicWriteJson(shared.path, { ...shared.config, api_key: key }, { mode: 0o600 })
   return key
+}
+
+export async function setVideoBaseUrl(options, raw) {
+  const normalized = normalizeBaseUrl(raw).baseUrl
+  const video = await loadVideoConfig(options)
+  await atomicWriteJson(video.path, { ...video.config, video_base_url: normalized }, { mode: 0o600 })
+  return normalized
+}
+
+export async function setVideoApiKey(options, raw) {
+  const key = validateStoredKey(raw)
+  const video = await loadVideoConfig(options)
+  await atomicWriteJson(video.path, { ...video.config, video_api_key: key }, { mode: 0o600 })
+  return key
+}
+
+export async function clearVideoCredentials(options = {}) {
+  const video = await loadVideoConfig(options)
+  if (video.config.video_base_url === undefined && video.config.video_api_key === undefined) {
+    return false
+  }
+  const next = { ...video.config }
+  delete next.video_base_url
+  delete next.video_api_key
+  await atomicWriteJson(video.path, next, { mode: 0o600 })
+  return true
 }
 
 export async function setVideoDefaultModel(options, raw) {

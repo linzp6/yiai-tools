@@ -12,6 +12,7 @@ import {
   PNG_BYTES,
 } from './helpers.mjs'
 import { runCli } from '../plugins/yiai-video-gen/skills/yiai-video-gen/scripts/lib/cli.mjs'
+import { loadSettings as loadVideoSettings } from '../plugins/yiai-video-gen/skills/yiai-video-gen/scripts/lib/config.mjs'
 
 const API_KEY = 'sk-video-test-secret-1234'
 const NEW_KEY = 'sk-video-new-secret-5678'
@@ -120,6 +121,160 @@ test('video settings share image credentials but keep a separate default model',
     assert.match(refreshed.out, /视频默认模型: minimax-h3/)
     assert.match(refreshed.out, /sk-…5678/)
     assert.ok(!refreshed.out.includes(NEW_KEY))
+  } finally {
+    await removeTempDir(context.dir)
+  }
+})
+
+test('video settings prefer video credentials and fall back to shared credentials per field', async () => {
+  const root = await makeTempDir()
+  const stateDir = path.join(root, 'state')
+  await fs.mkdir(stateDir, { recursive: true })
+  const configFile = path.join(stateDir, 'config.json')
+  const videoConfigFile = path.join(stateDir, 'video-config.json')
+  const baseOptions = {
+    env: cleanEnv({ YIAI_IMAGE_CONFIG_DIR: stateDir }),
+    cwd: root,
+    homeDir: root,
+  }
+  try {
+    await fs.writeFile(configFile, JSON.stringify({
+      base_url: 'https://shared.example.com',
+      api_key: 'sk-shared-secret-1234',
+    }))
+    let settings = await loadVideoSettings(baseOptions)
+    assert.equal(settings.base.baseUrl, 'https://shared.example.com')
+    assert.equal(settings.baseSource, 'shared-config')
+    assert.equal(settings.apiKey, 'sk-shared-secret-1234')
+    assert.equal(settings.apiKeySource, 'shared-config')
+
+    await fs.writeFile(videoConfigFile, JSON.stringify({
+      video_base_url: 'https://video.example.com/v1/',
+      video_api_key: 'sk-video-only-secret-5678',
+    }))
+    settings = await loadVideoSettings(baseOptions)
+    assert.equal(settings.base.baseUrl, 'https://video.example.com')
+    assert.equal(settings.baseSource, 'video-config')
+    assert.equal(settings.apiKey, 'sk-video-only-secret-5678')
+    assert.equal(settings.apiKeySource, 'video-config')
+
+    settings = await loadVideoSettings({
+      ...baseOptions,
+      env: cleanEnv({
+        YIAI_IMAGE_CONFIG_DIR: stateDir,
+        YIAI_VIDEO_BASE_URL: 'https://video-env.example.com',
+        YIAI_VIDEO_API_KEY: 'sk-video-env',
+        YIAI_IMAGE_BASE_URL: 'https://shared-env.example.com',
+        YIAI_IMAGE_API_KEY: 'sk-shared-env',
+      }),
+    })
+    assert.equal(settings.base.baseUrl, 'https://video-env.example.com')
+    assert.equal(settings.baseSource, 'environment')
+    assert.equal(settings.apiKey, 'sk-video-env')
+    assert.equal(settings.apiKeySource, 'environment')
+
+    // A video-specific file wins over the legacy shared environment variables.
+    settings = await loadVideoSettings({
+      ...baseOptions,
+      env: cleanEnv({
+        YIAI_IMAGE_CONFIG_DIR: stateDir,
+        YIAI_IMAGE_BASE_URL: 'https://shared-env.example.com',
+        YIAI_IMAGE_API_KEY: 'sk-shared-env',
+      }),
+    })
+    assert.equal(settings.base.baseUrl, 'https://video.example.com')
+    assert.equal(settings.baseSource, 'video-config')
+    assert.equal(settings.apiKey, 'sk-video-only-secret-5678')
+    assert.equal(settings.apiKeySource, 'video-config')
+
+    // Missing video-specific fields fall back independently to shared values.
+    await fs.writeFile(videoConfigFile, JSON.stringify({
+      video_base_url: 'https://video.example.com',
+    }))
+    settings = await loadVideoSettings({
+      ...baseOptions,
+      env: cleanEnv({ YIAI_IMAGE_CONFIG_DIR: stateDir }),
+    })
+    assert.equal(settings.base.baseUrl, 'https://video.example.com')
+    assert.equal(settings.baseSource, 'video-config')
+    assert.equal(settings.apiKey, 'sk-shared-secret-1234')
+    assert.equal(settings.apiKeySource, 'shared-config')
+
+    await fs.rm(videoConfigFile)
+    settings = await loadVideoSettings({
+      ...baseOptions,
+      env: cleanEnv({
+        YIAI_IMAGE_CONFIG_DIR: stateDir,
+        YIAI_IMAGE_BASE_URL: 'https://shared-env.example.com',
+        YIAI_IMAGE_API_KEY: 'sk-shared-env',
+      }),
+    })
+    assert.equal(settings.base.baseUrl, 'https://shared-env.example.com')
+    assert.equal(settings.baseSource, 'environment-shared')
+    assert.equal(settings.apiKey, 'sk-shared-env')
+    assert.equal(settings.apiKeySource, 'environment-shared')
+  } finally {
+    await removeTempDir(root)
+  }
+})
+
+test('video independent credential commands write video-config and preserve shared config', async () => {
+  const context = await createContext('yiai-video-own-credentials-')
+  try {
+    const shared = {
+      base_url: 'https://shared.example.com',
+      api_key: 'sk-shared-secret-1234',
+      default_model: 'gpt-image-2',
+      generation_defaults: { 'gpt-image': { aspect: '16:9', quality: 'high' } },
+    }
+    const sharedFile = await writeSharedConfig(context, shared)
+    const videoDefaults = {
+      default_model: 'minimax-h3',
+      generation_defaults: {
+        'minimax-h3': { duration: 5, resolution: '2K', aspect: '16:9' },
+      },
+    }
+    const videoFile = path.join(context.configDir, 'video-config.json')
+    await fs.writeFile(videoFile, `${JSON.stringify(videoDefaults, null, 2)}\n`, 'utf8')
+
+    const videoSecret = 'sk-video-only-secret-5678'
+    const savedBase = await runVideo(['--set-video-base-url', 'https://video.example.com/v1/'], context)
+    assert.equal(savedBase.code, 0, savedBase.err)
+    assert.match(savedBase.out, /https:\/\/video\.example\.com/)
+    const savedKey = await runVideo(['--set-video-key', videoSecret], context)
+    assert.equal(savedKey.code, 0, savedKey.err)
+    assert.equal(savedKey.out.includes(videoSecret), false)
+    assert.match(savedKey.out, /sk-…5678/)
+
+    const sharedAfter = JSON.parse(await fs.readFile(sharedFile, 'utf8'))
+    assert.deepEqual(sharedAfter, shared)
+    let videoAfter = JSON.parse(await fs.readFile(videoFile, 'utf8'))
+    assert.equal(videoAfter.video_base_url, 'https://video.example.com')
+    assert.equal(videoAfter.video_api_key, videoSecret)
+    assert.deepEqual(videoAfter.generation_defaults, videoDefaults.generation_defaults)
+    assert.equal(videoAfter.default_model, videoDefaults.default_model)
+
+    const shown = await runVideo(['--get-config'], context)
+    assert.equal(shown.code, 0)
+    assert.match(shown.out, /https:\/\/video\.example\.com/)
+    assert.match(shown.out, /来源：配置文件（视频独立）/)
+    assert.match(shown.out, /sk-…5678/)
+    assert.equal(shown.out.includes(videoSecret), false)
+
+    const cleared = await runVideo(['--clear-video-credentials'], context)
+    assert.equal(cleared.code, 0, cleared.err)
+    videoAfter = JSON.parse(await fs.readFile(videoFile, 'utf8'))
+    assert.equal(Object.hasOwn(videoAfter, 'video_base_url'), false)
+    assert.equal(Object.hasOwn(videoAfter, 'video_api_key'), false)
+    assert.deepEqual(videoAfter.generation_defaults, videoDefaults.generation_defaults)
+    assert.equal(videoAfter.default_model, videoDefaults.default_model)
+    assert.deepEqual(JSON.parse(await fs.readFile(sharedFile, 'utf8')), shared)
+
+    const fallback = await runVideo(['--get-config'], context)
+    assert.equal(fallback.code, 0)
+    assert.match(fallback.out, /https:\/\/shared\.example\.com/)
+    assert.match(fallback.out, /来源：配置文件（共享）/)
+    assert.match(fallback.out, /sk-…1234/)
   } finally {
     await removeTempDir(context.dir)
   }
@@ -331,6 +486,72 @@ for (const testCase of LIFECYCLE_CASES) {
     }
   })
 }
+
+test('video generation uses independent video credentials without calling the shared endpoint', async () => {
+  const context = await createContext('yiai-video-independent-endpoint-')
+  const videoKey = 'sk-video-endpoint-secret-2468'
+  const sharedKey = 'sk-shared-image-secret-1357'
+  const sharedServer = await startServer((req, res) => {
+    sendJson(res, 200, { data: [] })
+  })
+  const videoServer = await startServer((req, res) => {
+    if (req.method === 'POST' && req.url === '/api/v3/contents/generations/tasks') {
+      sendJson(res, 200, { id: 'seed-own-credentials' })
+      return
+    }
+    if (req.method === 'GET' && req.url === '/api/v3/contents/generations/tasks/seed-own-credentials') {
+      sendJson(res, 200, {
+        id: 'seed-own-credentials',
+        status: 'succeeded',
+        content: { video_url: `http://${req.headers.host}/media/own.mp4` },
+      })
+      return
+    }
+    if (req.method === 'GET' && req.url === '/media/own.mp4') {
+      res.writeHead(200, { 'Content-Type': 'video/mp4', 'Content-Length': MP4_BYTES.length })
+      res.end(MP4_BYTES)
+      return
+    }
+    sendJson(res, 404, { error: { message: 'not found' } })
+  })
+  try {
+    await writeSharedConfig(context, { base_url: sharedServer.baseUrl, api_key: sharedKey })
+    const videoFile = path.join(context.configDir, 'video-config.json')
+    await fs.writeFile(videoFile, `${JSON.stringify({
+      video_base_url: videoServer.baseUrl,
+      video_api_key: videoKey,
+    }, null, 2)}\n`, 'utf8')
+
+    const result = await runVideo([
+      '--model', 'doubao-seedance-2-0-260128',
+      '--prompt', 'independent video endpoint',
+      '--poll-interval-seconds', '0.05',
+      '--max-wait-seconds', '3',
+    ], context)
+    assert.equal(result.code, 0, result.err)
+    assert.equal(sharedServer.requests.length, 0)
+    const creates = videoServer.requests.filter((item) => item.method === 'POST')
+    assert.equal(creates.length, 1)
+    assert.equal(creates[0].headers.authorization, `Bearer ${videoKey}`)
+    const statuses = videoServer.requests.filter(
+      (item) => item.url === '/api/v3/contents/generations/tasks/seed-own-credentials',
+    )
+    assert.equal(statuses.length, 1)
+    assert.equal(statuses[0].headers.authorization, `Bearer ${videoKey}`)
+    const downloads = videoServer.requests.filter((item) => item.url === '/media/own.mp4')
+    assert.equal(downloads.length, 1)
+    assert.equal(downloads[0].headers.authorization, undefined)
+
+    const record = await readRecord(recordPathFrom(result.out))
+    assert.equal(record.status, 'downloaded')
+    assert.equal(JSON.stringify(record).includes(videoKey), false)
+    assert.equal(JSON.stringify(record).includes(sharedKey), false)
+  } finally {
+    await videoServer.close()
+    await sharedServer.close()
+    await removeTempDir(context.dir)
+  }
+})
 
 test('submit-only stores the task and resume finishes it without another create', async () => {
   const context = await createContext('yiai-video-resume-')

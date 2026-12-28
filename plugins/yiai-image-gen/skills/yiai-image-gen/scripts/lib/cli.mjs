@@ -5,6 +5,7 @@ import {
   VERSION,
 } from './constants.mjs'
 import {
+  clearImageCredentials,
   configPath,
   jobDirectoryCandidates,
   loadConfig,
@@ -14,6 +15,8 @@ import {
   setApiKey,
   setBaseUrl,
   setDefaultModel,
+  setImageApiKey,
+  setImageBaseUrl,
 } from './config.mjs'
 import {
   downloadImageWithRetries,
@@ -58,6 +61,9 @@ const OPTION_SPECS = {
   '--config-path': { type: 'flag', key: 'configPath' },
   '--set-base-url': { type: 'value', key: 'setBaseUrl' },
   '--set-key': { type: 'value', key: 'setKey' },
+  '--set-image-base-url': { type: 'value', key: 'setImageBaseUrl' },
+  '--set-image-key': { type: 'value', key: 'setImageApiKey' },
+  '--clear-image-credentials': { type: 'flag', key: 'clearImageCredentials' },
   '--set-model': { type: 'value', key: 'setModel' },
   '--choose-model': { type: 'optionalValue', key: 'chooseModel' },
   '--list-models': { type: 'flag', key: 'listModels' },
@@ -90,6 +96,9 @@ const ACTION_KEYS = [
   'configPath',
   'setBaseUrl',
   'setKey',
+  'setImageBaseUrl',
+  'setImageApiKey',
+  'clearImageCredentials',
   'setModel',
   'chooseModel',
   'listModels',
@@ -217,8 +226,11 @@ function buildHelp() {
     '  node generate.mjs --edit --image ./cat.png --prompt "改成水彩画风格"',
     '',
     '配置：',
-    '  --set-base-url <url>       保存 YiAI 网关根地址（不要带 /v1/images 等路径）',
-    '  --set-key <key>            保存 YiAI API Key',
+    '  --set-base-url <url>       保存共享 YiAI 网关根地址（不要带 /v1/images 等路径）',
+    '  --set-key <key>            保存共享 YiAI API Key',
+    '  --set-image-base-url <url> 保存生图独立网关根地址（优先于共享网关地址）',
+    '  --set-image-key <key>      保存生图独立 API Key（优先于共享 Key）',
+    '  --clear-image-credentials  清除生图独立地址和 Key，回退到共享配置',
     '  --set-model <id>           直接设置默认模型（不校验模型列表）',
     '  --choose-model [编号|ID]   拉取模型列表并选择默认图片模型；不带值时只显示列表',
     '  --get-config               显示配置（Key 只显示脱敏结果）',
@@ -300,13 +312,13 @@ function missingCredentials(settings) {
   if (!settings.base) {
     throw new CliError('尚未配置 YiAI 网关地址。', {
       code: 'missing_base_url',
-      hint: '请让用户提供自己的 YiAI 网关地址（例如 https://yiai.example.com），然后运行 --set-base-url <地址>；也可以设置 YIAI_IMAGE_BASE_URL。',
+      hint: '请让用户提供自己的 YiAI 网关地址（例如 https://yiai.example.com），然后运行 --set-base-url <地址> 配置共享网关，或运行 --set-image-base-url <地址> 配置生图独立网关；也可以设置 YIAI_IMAGE_BASE_URL。',
     })
   }
   if (!settings.apiKey) {
     throw new CliError('尚未配置 YiAI API Key。', {
       code: 'missing_api_key',
-      hint: '请让用户到 YiAI 控制台创建有生图权限的 API Key，并在可信对话里直接发送给你；然后运行 --set-key <KEY> 保存，不要把 Key 写进项目文件。也可设置 YIAI_IMAGE_API_KEY。',
+      hint: '请让用户到 YiAI 控制台创建有生图权限的 API Key，并在可信对话里直接发送给你；然后运行 --set-key <KEY> 保存共享 Key，或运行 --set-image-key <KEY> 保存生图独立 Key，不要把 Key 写进项目文件。也可设置 YIAI_IMAGE_API_KEY。',
     })
   }
 }
@@ -325,7 +337,9 @@ async function loadSettings(ctx) {
 
 function describeSource(source) {
   if (source === 'environment') return '环境变量'
-  if (source === 'config') return '配置文件'
+  if (source === 'environment-shared') return '环境变量（共享）'
+  if (source === 'image-config') return '配置文件（生图独立）'
+  if (source === 'shared-config' || source === 'config') return '配置文件（共享）'
   return '未配置'
 }
 
@@ -409,6 +423,28 @@ async function handleSetBaseUrl(ctx, raw) {
 async function handleSetKey(ctx, raw) {
   const key = await setApiKey(ctx, raw)
   ctx.io.out(`已保存 YiAI API Key：${maskSecret(key)}`)
+  ctx.io.out(`配置路径：${configPath(ctx)}`)
+  return 0
+}
+
+async function handleSetImageBaseUrl(ctx, raw) {
+  const normalized = await setImageBaseUrl(ctx, raw)
+  ctx.io.out(`已保存生图独立 YiAI 网关地址：${normalized}`)
+  ctx.io.out(`配置路径：${configPath(ctx)}`)
+  warnInsecure(normalizeBaseUrl(normalized), ctx.io.err)
+  return 0
+}
+
+async function handleSetImageApiKey(ctx, raw) {
+  const key = await setImageApiKey(ctx, raw)
+  ctx.io.out(`已保存生图独立 YiAI API Key：${maskSecret(key)}`)
+  ctx.io.out(`配置路径：${configPath(ctx)}`)
+  return 0
+}
+
+async function handleClearImageCredentials(ctx) {
+  await clearImageCredentials(ctx)
+  ctx.io.out('已清除生图独立网关地址和 API Key；之后生图会回退到共享配置。')
   ctx.io.out(`配置路径：${configPath(ctx)}`)
   return 0
 }
@@ -737,6 +773,7 @@ export async function runCli(argv, options = {}) {
     if (!Array.isArray(argv)) throw new CliError('参数列表无效。', { code: 'invalid_arguments' })
     const parsed = parseArgs(argv)
     if (has(parsed, 'setKey')) rememberSecret(ctx, parsed.setKey)
+    if (has(parsed, 'setImageApiKey')) rememberSecret(ctx, parsed.setImageApiKey)
     if (parsed.help) {
       ctx.io.out(buildHelp())
       return 0
@@ -761,6 +798,9 @@ export async function runCli(argv, options = {}) {
       if (action === 'configPath') return await handleConfigPath(ctx)
       if (action === 'setBaseUrl') return await handleSetBaseUrl(ctx, parsed.setBaseUrl)
       if (action === 'setKey') return await handleSetKey(ctx, parsed.setKey)
+      if (action === 'setImageBaseUrl') return await handleSetImageBaseUrl(ctx, parsed.setImageBaseUrl)
+      if (action === 'setImageApiKey') return await handleSetImageApiKey(ctx, parsed.setImageApiKey)
+      if (action === 'clearImageCredentials') return await handleClearImageCredentials(ctx)
       if (action === 'setModel') return await handleSetModel(ctx, parsed.setModel)
       if (action === 'chooseModel') return await handleChooseModel(ctx, parsed.chooseModel)
       if (action === 'listModels') return await handleListModels(ctx)

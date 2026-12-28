@@ -1,6 +1,6 @@
 ---
 name: yiai-video-gen
-description: 通过用户自托管的 YiAI 网关生成视频并保存到本地（Seedance、MiniMax、HappyHorse）。用于文生视频、首帧/尾帧/参考图图生视频、选择或设置视频默认模型、在 DSH「视频配置」中保存模型默认参数、生成前确认必填参数、预览视频请求、检查中断的视频任务、继续查询已创建任务并下载视频。需要 Node.js 18+，以及本机已配置的 YiAI 网关地址和 API Key（与 yiai-image-gen 共享）。
+description: 通过用户自托管的 YiAI 网关生成视频并保存到本地（Seedance、MiniMax、HappyHorse）。用于文生视频、首帧/尾帧/参考图图生视频、选择或设置视频默认模型、在 DSH「视频配置」中保存模型默认参数、生成前确认必填参数、预览视频请求、检查中断的视频任务、继续查询已创建任务并下载视频。需要 Node.js 18+，以及本机已配置的 YiAI 网关地址和 API Key（默认与 yiai-image-gen 共享，也可为视频独立配置）。
 ---
 
 # YiAI 视频生成（yiai-video-gen）
@@ -12,7 +12,7 @@ description: 通过用户自托管的 YiAI 网关生成视频并保存到本地�
 ## 依赖与边界
 
 - 需要 Node.js 18+、可访问的 YiAI 网关、以及具有视频模型权限的 API Key。
-- 网关地址和 API Key 与 `yiai-image-gen` 技能共享：配置文件仍为 `~/.yiai-image-gen/config.json`，环境变量仍为 `YIAI_IMAGE_BASE_URL` / `YIAI_IMAGE_API_KEY`。共享配置目录可用 `YIAI_IMAGE_CONFIG_DIR` 覆盖。
+- 网关地址和 API Key 默认与 `yiai-image-gen` 技能共享：共享配置为 `~/.yiai-image-gen/config.json`，共享环境变量仍为 `YIAI_IMAGE_BASE_URL` / `YIAI_IMAGE_API_KEY`。也可以只给视频独立配置：`~/.yiai-image-gen/video-config.json` 的 `video_base_url` / `video_api_key`，或环境变量 `YIAI_VIDEO_BASE_URL` / `YIAI_VIDEO_API_KEY`；没有独立值时回退到共享配置。配置目录可用 `YIAI_IMAGE_CONFIG_DIR` 覆盖。
 - 视频默认模型和按模型保存的默认参数在 `~/.yiai-image-gen/video-config.json`；不要把它们当成图片默认模型。
 - 新版 DSH 聊天输入框工具栏同时提供「生图配置」和「视频配置」。视频配置面板可保存默认视频模型、时长、分辨率和宽高比；面板只保存配置，不会生成视频或扣费。
 - 当前只支持三个 provider：Seedance、MiniMax、HappyHorse。其他视频模型即使出现在 `/v1/models` 里，也不要擅自当作已支持模型。
@@ -36,13 +36,22 @@ description: 通过用户自托管的 YiAI 网关生成视频并保存到本地�
    - 输出 `视频默认参数（来自视频配置）` 表示该模型已有用户确认的默认时长 / 分辨率 / 比例。
    - 输出 `视频默认参数: 未保存` 时，不能把插件内置建议当成用户确认值；MiniMax H3 系列必须按下方流程确认，或在 DSH 的视频配置面板保存。
 
-2. 如果缺少网关或 Key，向用户索要，然后使用本技能保存（会写入与生图共享的配置）：
+2. 如果缺少网关或 Key，向用户索要，然后使用本技能保存。先看 `--get-config` 显示的来源：`环境变量` 表示继续使用环境变量，不要另存；`配置文件（视频独立）` 表示更新视频独立配置；`配置文件（共享）` 或未配置表示当前使用共享回退。
 
    ```bash
+   # 共享配置（没有独立配置时，生图和视频都使用它）
    node "<技能目录>/scripts/generate.mjs" --set-base-url "<YOUR_YIAI_GATEWAY>"
    node "<技能目录>/scripts/generate.mjs" --set-key "<YOUR_YIAI_API_KEY>"
+
+   # 只在用户要求视频使用独立网关/Key 时使用；不会修改生图配置
+   node "<技能目录>/scripts/generate.mjs" --set-video-base-url "<YOUR_VIDEO_GATEWAY>"
+   node "<技能目录>/scripts/generate.mjs" --set-video-key "<YOUR_VIDEO_API_KEY>"
+
+   # 清除视频独立配置，回退到共享配置
+   node "<技能目录>/scripts/generate.mjs" --clear-video-credentials
    ```
 
+   - 取值顺序：`YIAI_VIDEO_*` 环境变量 → `video-config.json` 的 `video_*` → `YIAI_IMAGE_*` 环境变量 → `config.json` 共享 `base_url` / `api_key`；URL 和 Key 分别按此顺序取值。用户明确说“视频单独用……”“不要影响生图”时使用 `--set-video-*`；用户只是配置唯一一套地址/Key 时使用共享的 `--set-base-url` / `--set-key`。
    - 网关填根地址，不要带 `/v1`、`/v1/videos`、`/api/v3/...` 或任务路径。
    - 不要把 Key 写到项目文件、日志或可提交的位置。
    - 如果保存配置时客户端以目录不可写为由拒绝，请告诉用户需要让该命令写入用户家目录下的 `~/.yiai-image-gen`，在用户允许后重试；不要用设置临时目录来绕过沙箱。如果客户端无法授权，停止并说明原因。
@@ -150,7 +159,7 @@ CLI 参数优先级：
 - 面板从当前 `/v1/models` 列出可见的视频模型，可选择默认视频模型，并为该模型保存时长、分辨率和宽高比。
 - 保存时也会把所选模型设为默认视频模型；默认参数按模型分别保存。之后新视频生成在未显式传参时会优先使用这些默认值。
 - **MiniMax H3** 的时长、分辨率、比例在面板里标为必填，必须填写后保存；如果直接使用 CLI，缺少会报错，不会发出付费请求。
-- 面板只读写视频配置文件（默认 `~/.yiai-image-gen/video-config.json`，可用 `YIAI_IMAGE_CONFIG_DIR` 覆盖）并查询模型列表，不会生成视频、不会扣费；模型列表、`--dry-run`、状态查询和下载同样不产生生成费用。
+- 面板按视频凭据（视频独立配置优先，否则回退到共享配置）读取模型列表，并读写视频配置文件（默认 `~/.yiai-image-gen/video-config.json`，可用 `YIAI_IMAGE_CONFIG_DIR` 覆盖）；不会生成视频、不会扣费。模型列表、`--dry-run`、状态查询和下载同样不产生生成费用。
 - 模型还没有保存默认值时，面板会用建议值预填；只有用户点击保存后才算写入。面板会保留已保存但当前不受支持或已被隐藏的默认模型并标记出来，不会静默替换。
 - 模型选择旁可点击「拉取最新模型」重新读取当前 `/v1/models`。面板只展示模型和默认参数配置，不展示长篇参数解释；生成前仍以本技能的参数表和官方文档为准。若用户已经在面板保存了默认值，不要再让用户重复选择；先运行 `--get-config` 或直接使用 CLI 生效的参数，并如实报告。
 - 「生图配置」按钮仍然只配置图片；视频参数不会套用到图片。
@@ -235,7 +244,7 @@ node "<技能目录>/scripts/generate.mjs" \
   node "<技能目录>/scripts/generate.mjs" --resume "<任务号>"
   ```
 
-  这个命令只查询已有任务并下载，不会调用创建接口。`--resume` 使用当前配置的网关和 Key；如果 Key 变了，先用 `--set-key` 修正。任务记录中保存了创建时的 provider、模型和输出目录。
+  这个命令只查询已有任务并下载，不会调用创建接口。`--resume` 使用当前生效的视频网关和 Key（视频独立配置优先，否则共享配置）；如果 Key/地址变了，按来源用 `--set-video-key` / `--set-video-base-url` 或共享的 `--set-key` / `--set-base-url` 修正。任务记录中保存了创建时的 provider、模型和输出目录。
 
 - 如果任务状态是 `unknown`，或者创建时输出 `[NO-AUTO-RETRY]` / 提到“请求可能已经发出”：不要重新提交。先让用户确认网关是否已经受理；可能已扣费。缺少 provider task ID 时，CLI 无法替你查询。
 - 创建请求返回 `unknown`、`sending` 或网络错误时，检查 `--job-status`。只有状态明确为 `not-sent`（未发出，不会扣费）或 `rejected`（网关明确拒绝）时，才可以在修正问题后手动重新提交。
@@ -250,7 +259,7 @@ node "<技能目录>/scripts/generate.mjs" \
 - 任务记录不保存 API Key、提示词正文、图片 base64 或输出入参的完整 URL；保存的是 provider、模型、请求参数摘要、provider task ID、状态和结果路径。
 - `--get-config` 和 `--set-key` 只显示脱敏后的 Key。不要把 Key 打印给用户或写进命令输出。
 - 出错时按 HTTP 状态处理：401/403 检查 Key、分组权限和模型可见性；400/422 检查模型是否支持对应输入、时长、分辨率、比例（MiniMax H3 纯文本缺少具体比例会直接失败）；402 检查余额；404 检查模型、路由或任务归属。
-- 本技能的 `--set-model` / `--choose-model` / `--set-base-url` / `--set-key` 会直接修改本机配置；DSH 视频配置只修改当前用户确认的默认项。不要修改共享配置来“测试”，除非用户明确要求。
+- 本技能的 `--set-model` / `--choose-model` / `--set-base-url` / `--set-key` / `--set-video-base-url` / `--set-video-key` / `--clear-video-credentials` 会直接修改本机配置；DSH 视频配置只修改当前用户确认的默认项。不要修改共享配置或生图独立配置来“测试”，除非用户明确要求。
 - 不要承诺生成一定成功；以网关实际任务状态和返回为准。
 
 ## 常用检查命令

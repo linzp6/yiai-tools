@@ -11,7 +11,14 @@ import {
   ensureWritableDir,
 } from './util.mjs'
 
-const CONFIG_KEYS = new Set(['base_url', 'api_key', 'default_model', 'generation_defaults'])
+const CONFIG_KEYS = new Set([
+  'base_url',
+  'api_key',
+  'image_base_url',
+  'image_api_key',
+  'default_model',
+  'generation_defaults',
+])
 
 export function homeDirectory(homeDir) {
   if (homeDir) return path.resolve(homeDir)
@@ -80,6 +87,20 @@ function parseStoredConfig(text, filePath) {
     }
     if (parsed.api_key.trim()) config.api_key = validateStoredKey(parsed.api_key)
   }
+  if (parsed.image_base_url !== undefined) {
+    if (typeof parsed.image_base_url !== 'string') {
+      throw new CliError('配置字段 image_base_url 必须是字符串。', { code: 'invalid_config' })
+    }
+    if (parsed.image_base_url.trim()) {
+      config.image_base_url = normalizeBaseUrl(parsed.image_base_url).baseUrl
+    }
+  }
+  if (parsed.image_api_key !== undefined) {
+    if (typeof parsed.image_api_key !== 'string') {
+      throw new CliError('配置字段 image_api_key 必须是字符串。', { code: 'invalid_config' })
+    }
+    if (parsed.image_api_key.trim()) config.image_api_key = validateStoredKey(parsed.image_api_key)
+  }
   if (parsed.default_model !== undefined) {
     config.default_model = validateModelId(parsed.default_model)
   }
@@ -109,6 +130,8 @@ export async function saveConfig({ env = process.env, cwd = process.cwd(), homeD
   const clean = {}
   if (config.base_url) clean.base_url = normalizeBaseUrl(config.base_url).baseUrl
   if (config.api_key) clean.api_key = validateStoredKey(config.api_key)
+  if (config.image_base_url) clean.image_base_url = normalizeBaseUrl(config.image_base_url).baseUrl
+  if (config.image_api_key) clean.image_api_key = validateStoredKey(config.image_api_key)
   if (config.default_model) clean.default_model = validateModelId(config.default_model)
   if (config.generation_defaults !== undefined) {
     const generationDefaults = normalizeGenerationDefaults(config.generation_defaults)
@@ -143,6 +166,30 @@ export async function setApiKey(options, raw) {
   return key
 }
 
+export async function setImageBaseUrl(options, raw) {
+  const normalized = normalizeBaseUrl(raw).baseUrl
+  await updateConfig(options, (config) => ({ ...config, image_base_url: normalized }))
+  return normalized
+}
+
+export async function setImageApiKey(options, raw) {
+  const key = validateStoredKey(raw)
+  await updateConfig(options, (config) => ({ ...config, image_api_key: key }))
+  return key
+}
+
+export async function clearImageCredentials(options = {}) {
+  const loaded = await loadConfig(options)
+  if (loaded.config.image_base_url === undefined && loaded.config.image_api_key === undefined) {
+    return false
+  }
+  const next = { ...loaded.config }
+  delete next.image_base_url
+  delete next.image_api_key
+  await saveConfig(options, next)
+  return true
+}
+
 export async function setDefaultModel(options, raw) {
   const model = validateModelId(raw)
   await updateConfig(options, (config) => ({ ...config, default_model: model }))
@@ -157,15 +204,19 @@ function envValue(env, name) {
 export function resolveSettings({ env = process.env, cwd = process.cwd(), homeDir, config = {} } = {}) {
   const envBase = envValue(env, 'YIAI_IMAGE_BASE_URL')
   const envKey = envValue(env, 'YIAI_IMAGE_API_KEY')
-  const rawBase = envBase ?? config.base_url ?? null
+  const imageBase = config.image_base_url || null
+  const sharedBase = config.base_url || null
+  const rawBase = envBase ?? imageBase ?? sharedBase
   const base = rawBase ? normalizeBaseUrl(rawBase) : null
-  const apiKey = envKey ?? config.api_key ?? null
+  const imageKey = config.image_api_key || null
+  const sharedKey = config.api_key || null
+  const apiKey = envKey ?? imageKey ?? sharedKey
   const defaultModel = config.default_model || DEFAULT_MODEL
   return {
     base,
-    baseSource: envBase ? 'environment' : config.base_url ? 'config' : 'none',
+    baseSource: envBase ? 'environment' : imageBase ? 'image-config' : sharedBase ? 'shared-config' : 'none',
     apiKey,
-    apiKeySource: envKey ? 'environment' : config.api_key ? 'config' : 'none',
+    apiKeySource: envKey ? 'environment' : imageKey ? 'image-config' : sharedKey ? 'shared-config' : 'none',
     defaultModel,
     defaultModelSource: config.default_model ? 'config' : 'default',
     generationDefaults: config.generation_defaults ? { ...config.generation_defaults } : {},

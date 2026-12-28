@@ -9,12 +9,15 @@ import {
   VERSION,
 } from './constants.mjs'
 import {
+  clearVideoCredentials,
   jobDirectoryCandidates,
   loadSettings as loadVideoSettings,
   resolveJobsDirectory,
   resolveOutputDirectory,
   setApiKey,
   setBaseUrl,
+  setVideoApiKey,
+  setVideoBaseUrl,
   setVideoDefaultModel,
   validateModelId,
 } from './config.mjs'
@@ -61,6 +64,9 @@ const OPTION_SPECS = {
   '--config-path': { type: 'flag', key: 'configPath' },
   '--set-base-url': { type: 'value', key: 'setBaseUrl' },
   '--set-key': { type: 'value', key: 'setKey' },
+  '--set-video-base-url': { type: 'value', key: 'setVideoBaseUrl' },
+  '--set-video-key': { type: 'value', key: 'setVideoApiKey' },
+  '--clear-video-credentials': { type: 'flag', key: 'clearVideoCredentials' },
   '--set-model': { type: 'value', key: 'setModel' },
   '--choose-model': { type: 'optionalValue', key: 'chooseModel' },
   '--list-models': { type: 'flag', key: 'listModels' },
@@ -87,6 +93,9 @@ const ACTION_KEYS = [
   'configPath',
   'setBaseUrl',
   'setKey',
+  'setVideoBaseUrl',
+  'setVideoApiKey',
+  'clearVideoCredentials',
   'setModel',
   'chooseModel',
   'listModels',
@@ -193,12 +202,15 @@ function buildHelp() {
     '  node generate.mjs --prompt "让画面动起来" --first-frame ./first.png',
     '  node generate.mjs --resume <任务号>',
     '',
-    '配置（与生图技能共用网关地址和 API Key）：',
-    '  --set-base-url <url>       保存 YiAI 网关根地址（不要带 /v1 或视频任务路径）',
-    '  --set-key <key>            保存 YiAI API Key',
+    '配置（默认使用与生图技能共享的网关地址和 API Key）：',
+    '  --set-base-url <url>       保存共享 YiAI 网关根地址（不要带 /v1 或视频任务路径）',
+    '  --set-key <key>            保存共享 YiAI API Key',
+    '  --set-video-base-url <url> 保存视频独立网关根地址（优先于共享网关地址）',
+    '  --set-video-key <key>      保存视频独立 API Key（优先于共享 Key）',
+    '  --clear-video-credentials  清除视频独立地址和 Key，回退到共享配置',
     '  --set-model <id>           直接设置视频默认模型（不校验模型列表）',
     '  --choose-model [ID]        拉取 /v1/models 后选择视频默认模型；不带值时只显示候选',
-    '  --get-config               显示共享凭据、视频默认模型和配置路径',
+    '  --get-config               显示当前生效的凭据来源、视频默认模型和配置路径',
     '  --config-path              显示共享配置、视频配置和任务目录路径',
     '',
     '查询 / 恢复：',
@@ -277,6 +289,7 @@ function rememberSecret(ctx, value) {
 
 function rememberEnvSecret(ctx) {
   rememberSecret(ctx, ctx.env?.YIAI_IMAGE_API_KEY)
+  rememberSecret(ctx, ctx.env?.YIAI_VIDEO_API_KEY)
 }
 
 function warnInsecure(base, err) {
@@ -289,13 +302,13 @@ function missingCredentials(settings) {
   if (!settings.base) {
     throw new CliError('尚未配置 YiAI 网关地址。', {
       code: 'missing_base_url',
-      hint: '请让用户提供自己的 YiAI 网关地址（例如 https://yiai.example.com），然后运行 --set-base-url <地址>；也可以设置 YIAI_IMAGE_BASE_URL。',
+      hint: '请让用户提供自己的 YiAI 网关地址（例如 https://yiai.example.com），然后运行 --set-base-url <地址> 配置共享网关，或运行 --set-video-base-url <地址> 配置视频独立网关；也可以设置 YIAI_VIDEO_BASE_URL 或 YIAI_IMAGE_BASE_URL。',
     })
   }
   if (!settings.apiKey) {
     throw new CliError('尚未配置 YiAI API Key。', {
       code: 'missing_api_key',
-      hint: '请让用户到 YiAI 控制台创建可生成视频的 API Key，并在可信对话里直接发送给你；然后运行 --set-key <KEY> 保存，不要把 Key 写进项目文件。也可设置 YIAI_IMAGE_API_KEY。',
+      hint: '请让用户到 YiAI 控制台创建可生成视频的 API Key，并在可信对话里直接发送给你；然后运行 --set-key <KEY> 保存共享 Key，或运行 --set-video-key <KEY> 保存视频独立 Key，不要把 Key 写进项目文件。也可设置 YIAI_VIDEO_API_KEY 或 YIAI_IMAGE_API_KEY。',
     })
   }
 }
@@ -312,7 +325,9 @@ async function loadSettings(ctx) {
 
 function describeSource(source) {
   if (source === 'environment') return '环境变量'
-  if (source === 'config') return '配置文件'
+  if (source === 'environment-shared') return '环境变量（共享）'
+  if (source === 'video-config') return '配置文件（视频独立）'
+  if (source === 'shared-config' || source === 'config') return '配置文件（共享）'
   return '未配置'
 }
 
@@ -375,7 +390,7 @@ function pollTiming(parsed) {
 
 async function handleGetConfig(ctx) {
   const settings = await loadSettings(ctx)
-  ctx.io.out(`YiAI 网关地址: ${settings.base ? settings.base.baseUrl : '未配置（来源：未配置）'}`)
+  ctx.io.out(`YiAI 网关地址: ${settings.base ? settings.base.baseUrl : '未配置'}（来源：${describeSource(settings.baseSource)}）`)
   ctx.io.out(`API Key: ${settings.apiKey ? maskSecret(settings.apiKey) : '未配置'}（来源：${describeSource(settings.apiKeySource)}）`)
   ctx.io.out(`共享配置: ${settings.imageConfigPath}`)
   ctx.io.out(`视频配置: ${settings.videoConfigPath}`)
@@ -392,8 +407,8 @@ async function handleGetConfig(ctx) {
   } else if (settings.defaultModel) {
     ctx.io.out('视频默认参数: 未保存（DSH 可在“视频配置”中设置；其他智能体生成前需确认模型必填参数）')
   }
-  if (!settings.base) ctx.io.out('提示: 使用 --set-base-url <url> 配置共享网关地址。')
-  if (!settings.apiKey) ctx.io.out('提示: 使用 --set-key <key> 配置共享 API Key。')
+  if (!settings.base) ctx.io.out('提示: 使用 --set-base-url <url> 配置共享网关地址，或使用 --set-video-base-url <url> 配置视频独立网关地址。')
+  if (!settings.apiKey) ctx.io.out('提示: 使用 --set-key <key> 配置共享 API Key，或使用 --set-video-key <key> 配置视频独立 API Key。')
   if (!settings.defaultModel) ctx.io.out('提示: 使用 --list-models 查看候选，再使用 --choose-model <模型 ID> 选择视频默认模型。')
   return 0
 }
@@ -423,6 +438,33 @@ async function handleSetKey(ctx, raw) {
   const settings = await loadSettings(ctx)
   ctx.io.out(`YiAI API Key 已保存: ${maskSecret(saved)}`)
   ctx.io.out(`共享配置: ${settings.imageConfigPath}`)
+  return 0
+}
+
+async function handleSetVideoBaseUrl(ctx, raw) {
+  const normalized = await setVideoBaseUrl(ctx, raw)
+  const settings = await loadSettings(ctx)
+  ctx.io.out(`视频独立 YiAI 网关地址已保存: ${normalized}`)
+  ctx.io.out(`视频配置: ${settings.videoConfigPath}`)
+  warnInsecure(settings.base, ctx.io.err)
+  return 0
+}
+
+async function handleSetVideoKey(ctx, raw) {
+  rememberSecret(ctx, raw)
+  const saved = await setVideoApiKey(ctx, raw)
+  rememberSecret(ctx, saved)
+  const settings = await loadSettings(ctx)
+  ctx.io.out(`视频独立 YiAI API Key 已保存: ${maskSecret(saved)}`)
+  ctx.io.out(`视频配置: ${settings.videoConfigPath}`)
+  return 0
+}
+
+async function handleClearVideoCredentials(ctx) {
+  await clearVideoCredentials(ctx)
+  const settings = await loadSettings(ctx)
+  ctx.io.out('已清除视频独立网关地址和 API Key；之后视频会回退到共享配置。')
+  ctx.io.out(`视频配置: ${settings.videoConfigPath}`)
   return 0
 }
 
@@ -1054,6 +1096,7 @@ export async function runCli(argv, options = {}) {
     if (!Array.isArray(argv)) throw new CliError('参数列表无效。', { code: 'invalid_arguments' })
     const parsed = parseArgs(argv)
     if (has(parsed, 'setKey')) rememberSecret(ctx, parsed.setKey)
+    if (has(parsed, 'setVideoApiKey')) rememberSecret(ctx, parsed.setVideoApiKey)
     if (parsed.help) {
       ctx.io.out(buildHelp())
       return 0
@@ -1078,6 +1121,9 @@ export async function runCli(argv, options = {}) {
       else if (action === 'configPath') code = await handleConfigPath(ctx)
       else if (action === 'setBaseUrl') code = await handleSetBaseUrl(ctx, parsed.setBaseUrl)
       else if (action === 'setKey') code = await handleSetKey(ctx, parsed.setKey)
+      else if (action === 'setVideoBaseUrl') code = await handleSetVideoBaseUrl(ctx, parsed.setVideoBaseUrl)
+      else if (action === 'setVideoApiKey') code = await handleSetVideoKey(ctx, parsed.setVideoApiKey)
+      else if (action === 'clearVideoCredentials') code = await handleClearVideoCredentials(ctx)
       else if (action === 'setModel') code = await handleSetModel(ctx, parsed.setModel)
       else if (action === 'chooseModel') code = await handleChooseModel(ctx, parsed.chooseModel)
       else if (action === 'listModels') code = await handleListModels(ctx)

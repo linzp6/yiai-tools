@@ -139,6 +139,45 @@ test('DSH video config state reports model specs, saved defaults and never expos
   }
 })
 
+test('DSH video config uses video-specific credentials before shared config', async () => {
+  const root = await makeTempDir()
+  const sharedServer = await startServer((req, res) => {
+    sendJson(res, 200, { data: [{ id: 'gpt-image-2' }] })
+  })
+  const videoServer = await startServer((req, res) => {
+    sendJson(res, 200, { data: [{ id: SEEDANCE }] })
+  })
+  const videoKey = 'sk-dsh-own-video-secret-2222'
+  try {
+    const stateDir = path.join(root, 'state')
+    await fs.mkdir(stateDir, { recursive: true })
+    await fs.writeFile(path.join(stateDir, 'config.json'), JSON.stringify({
+      base_url: sharedServer.baseUrl,
+      api_key: 'sk-dsh-shared-video-secret-0000',
+    }), 'utf8')
+    await fs.writeFile(path.join(stateDir, 'video-config.json'), JSON.stringify({
+      video_base_url: videoServer.baseUrl,
+      video_api_key: videoKey,
+    }), 'utf8')
+    const state = await getVideoConfigState({
+      env: cleanEnv({ YIAI_IMAGE_CONFIG_DIR: stateDir }),
+      cwd: root,
+      homeDir: root,
+    })
+    assert.equal(state.modelError, null)
+    assert.deepEqual(state.models.map((model) => model.id), [SEEDANCE])
+    assert.equal(videoServer.requests.length, 1)
+    assert.equal(videoServer.requests[0].url, '/v1/models')
+    assert.equal(videoServer.requests[0].headers.authorization, `Bearer ${videoKey}`)
+    assert.equal(sharedServer.requests.length, 0)
+    assert.equal(JSON.stringify(state).includes(videoKey), false)
+  } finally {
+    await videoServer.close()
+    await sharedServer.close()
+    await removeTempDir(root)
+  }
+})
+
 test('DSH video config state re-reads /v1/models on every refresh request', async () => {
   const root = await makeTempDir()
   let visible = [{ id: MINIMAX }]

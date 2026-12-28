@@ -85,6 +85,123 @@ test('environment values override stored configuration', () => {
   assert.equal(fallback.defaultModelSource, 'default')
 })
 
+test('image credentials prefer environment, then image-specific config, then shared config', () => {
+  const independent = resolveSettings({
+    env: cleanEnv(),
+    config: {
+      base_url: 'https://shared.example.com',
+      api_key: 'sk-shared',
+      image_base_url: 'https://image.example.com/v1/',
+      image_api_key: 'sk-image',
+    },
+  })
+  assert.equal(independent.base.baseUrl, 'https://image.example.com')
+  assert.equal(independent.baseSource, 'image-config')
+  assert.equal(independent.apiKey, 'sk-image')
+  assert.equal(independent.apiKeySource, 'image-config')
+
+  const partial = resolveSettings({
+    env: cleanEnv(),
+    config: {
+      base_url: 'https://shared.example.com',
+      api_key: 'sk-shared',
+      image_base_url: 'https://image.example.com',
+    },
+  })
+  assert.equal(partial.base.baseUrl, 'https://image.example.com')
+  assert.equal(partial.baseSource, 'image-config')
+  assert.equal(partial.apiKey, 'sk-shared')
+  assert.equal(partial.apiKeySource, 'shared-config')
+
+  const sharedOnly = resolveSettings({
+    env: cleanEnv(),
+    config: {
+      base_url: 'https://shared.example.com',
+      api_key: 'sk-shared',
+    },
+  })
+  assert.equal(sharedOnly.base.baseUrl, 'https://shared.example.com')
+  assert.equal(sharedOnly.baseSource, 'shared-config')
+  assert.equal(sharedOnly.apiKey, 'sk-shared')
+  assert.equal(sharedOnly.apiKeySource, 'shared-config')
+
+  const fromEnvironment = resolveSettings({
+    env: cleanEnv({
+      YIAI_IMAGE_BASE_URL: 'https://env.example.com',
+      YIAI_IMAGE_API_KEY: 'sk-environment',
+    }),
+    config: {
+      base_url: 'https://shared.example.com',
+      api_key: 'sk-shared',
+      image_base_url: 'https://image.example.com',
+      image_api_key: 'sk-image',
+    },
+  })
+  assert.equal(fromEnvironment.base.baseUrl, 'https://env.example.com')
+  assert.equal(fromEnvironment.baseSource, 'environment')
+  assert.equal(fromEnvironment.apiKey, 'sk-environment')
+  assert.equal(fromEnvironment.apiKeySource, 'environment')
+})
+
+test('CLI stores and clears image-specific credentials without changing shared credentials', async () => {
+  const root = await makeTempDir()
+  try {
+    const env = cleanEnv({ YIAI_IMAGE_CONFIG_DIR: path.join(root, 'config') })
+    const run = async (args) => {
+      const captured = captureIO()
+      const code = await runCli(args, {
+        env,
+        cwd: root,
+        out: captured.io.out,
+        err: captured.io.err,
+      })
+      return { code, out: captured.out.join('\n'), err: captured.err.join('\n') }
+    }
+
+    assert.equal((await run(['--set-base-url', 'https://shared.example.com'])).code, 0)
+    assert.equal((await run(['--set-key', 'sk-shared-secret-1234'])).code, 0)
+
+    const imageSecret = 'sk-image-only-secret-5678'
+    const imageBase = await run(['--set-image-base-url', 'https://image.example.com/v1/'])
+    assert.equal(imageBase.code, 0, imageBase.err)
+    assert.match(imageBase.out, /https:\/\/image\.example\.com/)
+    const imageKey = await run(['--set-image-key', imageSecret])
+    assert.equal(imageKey.code, 0, imageKey.err)
+    assert.equal(imageKey.out.includes(imageSecret), false)
+    assert.match(imageKey.out, /sk-…5678/)
+
+    const file = configPath({ env, cwd: root })
+    let stored = JSON.parse(await fs.readFile(file, 'utf8'))
+    assert.equal(stored.base_url, 'https://shared.example.com')
+    assert.equal(stored.api_key, 'sk-shared-secret-1234')
+    assert.equal(stored.image_base_url, 'https://image.example.com')
+    assert.equal(stored.image_api_key, imageSecret)
+
+    const independent = await run(['--get-config'])
+    assert.equal(independent.code, 0)
+    assert.match(independent.out, /https:\/\/image\.example\.com/)
+    assert.match(independent.out, /来源：配置文件（生图独立）/)
+    assert.match(independent.out, /sk-…5678/)
+    assert.equal(independent.out.includes(imageSecret), false)
+
+    const cleared = await run(['--clear-image-credentials'])
+    assert.equal(cleared.code, 0, cleared.err)
+    stored = JSON.parse(await fs.readFile(file, 'utf8'))
+    assert.equal(Object.hasOwn(stored, 'image_base_url'), false)
+    assert.equal(Object.hasOwn(stored, 'image_api_key'), false)
+    assert.equal(stored.base_url, 'https://shared.example.com')
+    assert.equal(stored.api_key, 'sk-shared-secret-1234')
+
+    const fallback = await run(['--get-config'])
+    assert.equal(fallback.code, 0)
+    assert.match(fallback.out, /https:\/\/shared\.example\.com/)
+    assert.match(fallback.out, /来源：配置文件（共享）/)
+    assert.match(fallback.out, /sk-…1234/)
+  } finally {
+    await removeTempDir(root)
+  }
+})
+
 test('unknown fields in the config file are rejected', async () => {
   const root = await makeTempDir()
   try {
